@@ -52,6 +52,9 @@ Review checkpoints are exactly two refs per conversation/project under `refs/cod
 ### Read-only Codex config discovery
 MCP import and the project catalogue read the user-level Codex `config.toml` without rewriting it. Native Codex trust does **not** override the access-root boundary.
 
+### Optional per-conversation authentication
+When `conversationAuthToken` (32–256 ASCII bytes) is configured, a single name-keyed gate refuses **every** tool except `authenticate` until the conversation presents the matching token — checked before any tool body runs, so an unauthenticated chat cannot reach the filesystem, commands, bridged servers, or the MCP catalogue. The grant is per **ChatGPT conversation** (or per MCP transport session for clients without ChatGPT metadata), persisted as a hashed record under `~/.codex-free/conversation-authorizations/` (raw token never stored) so it survives reconnects and restarts. This is an access gate over the connector, **not** an encryption boundary: the token lives in `codex.config.json` in plaintext, and it does not narrow what an authenticated conversation can then reach. It composes with — does not replace — `--api-key` and tunnel-level access control.
+
 ---
 
 ## Native tunnel security properties

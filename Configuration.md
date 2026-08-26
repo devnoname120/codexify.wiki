@@ -1,10 +1,22 @@
 # Configuration
 
-Codex Free reads `codex.config.json` from the project root, or from the path you pass with `--config`. **Every field is optional** and uses the same camelCase names as the original TypeScript project, so an existing config keeps working. A missing config file is tolerated — built-in defaults are used and the startup banner says so. **CLI flags override config-file values.**
+**Every field is optional** and uses the same camelCase names as the original TypeScript project, so an existing config keeps working. A missing config file is tolerated — built-in defaults are used and the startup banner says so. **CLI flags override config-file values.**
+
+### Where the config is loaded from
+
+Codex Free resolves **one** server-level `codex.config.json` in this order:
+
+1. `--config <PATH>`;
+2. the non-empty `CODEX_FREE_CONFIG` environment variable;
+3. an existing `~/.codex-free/codex.config.json` (the user-level default);
+4. an existing `./codex.config.json` in the launch directory — a **warned legacy fallback**, kept only for compatibility;
+5. built-in defaults.
+
+Relative paths from `--config` or `CODEX_FREE_CONFIG` resolve against the process's startup directory, and those explicit sources are authoritative even when the file is missing (a missing file is tolerated). The startup banner prints the selected path **and its source**. Selecting the legacy working-directory file also prints a migration warning on stderr, because server authority — command, MCP-server, network, tunnel, and worktree policy — should not silently depend on which repository you happened to launch from. Move that file to `~/.codex-free/codex.config.json`, or point at it explicitly with `--config`/`CODEX_FREE_CONFIG`. `quickstart` writes the user-level path by default. See **[[CLI Reference]]** and **[[Security Model]]**.
 
 This page is the full reference. Jump to a block:
 
-[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [review](#review) · [audit](#audit) · [artifactIngress](#artifactingress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
+[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [review](#review) · [audit](#audit) · [artifactIngress](#artifactingress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
 
 ---
 
@@ -271,6 +283,18 @@ Controls project discovery in multi-project mode. Independent from `codexMcp`. S
 
 Each `entries` element: `path` (required; absolute or relative to the access root), `name`, `aliases`, `description`. Metadata overlays merge by canonical path.
 
+## conversationAuthToken
+
+Top-level optional string. A shared secret that gates the connector at the **conversation** level, on top of the tunnel/transport auth. No CLI override — it lives only in the config file.
+
+```json
+{ "conversationAuthToken": "codex_free_chat_..." }
+```
+
+A non-null value must be **32–256 ASCII bytes** using only letters, digits, `_`, and `-`; generate it from a cryptographically secure source. When set, every tool except `authenticate` is blocked and the project brief is withheld until a chat verifies the token once by calling `authenticate`; the grant is then restored from stable ChatGPT conversation metadata across reconnects and restarts. Generic MCP clients without ChatGPT metadata authorize per transport session. Rotating the token invalidates every previous grant.
+
+The token is stored **in plaintext by design**, so keep the config private and out of version control — the default `~/.codex-free/codex.config.json` location already does. `quickstart` does **not** create or enable this feature; if the selected config already contains a valid token it preserves it, protects the file (`0600` on Unix), and prints the one-line ChatGPT instruction. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.
+
 ## openaiTunnel
 
 Enables OpenAI's native outbound tunnel. See **[[Connecting to ChatGPT]]**.
@@ -290,7 +314,7 @@ Array. Without `openaiTunnel`, empty by default (accepts any `Host` header, for 
 
 ## mcpServers
 
-Map of upstream MCP servers to bridge and re-expose through this server. Local stdio or remote Streamable HTTP. Full syntax, overlays, and gateway mode in **[[Bridging MCP Servers]]**.
+Map of upstream MCP servers to bridge and re-expose through this server. Local stdio or remote Streamable HTTP. Each server's `mode` picks an exposure — `direct` (default for explicit entries), `gateway`, or `catalog` (default for Codex-imported servers). Full syntax, overlays, and all three modes in **[[Bridging MCP Servers]]**.
 
 ---
 

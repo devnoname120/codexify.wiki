@@ -24,7 +24,7 @@ codex-free --work-dir /path/to/your/project
 | `--worktree-root <DIR>` | No | Codex worktree location | Parent directory for managed conversation worktrees. |
 | `--port <PORT>` | No | `3000` | Server port (legacy/external mode). Native tunnel mode binds loopback regardless. |
 | `--api-key <KEY>` | No | — | Require `Authorization: Bearer <key>` on all requests except `/health`. **Cannot** be combined with native tunnel mode (which owns its own token). |
-| `--config <PATH>` | No | `./codex.config.json` | Config file path. Tolerated if missing. |
+| `--config <PATH>` | No | `CODEX_FREE_CONFIG`, then `~/.codex-free/codex.config.json`, then legacy `./codex.config.json` | Explicit config file path (highest priority). Relative paths resolve from the startup directory; tolerated if missing. See **config discovery** below. |
 | `--codex-cli` | No | Auto when available | *Require* successful Codex CLI-backed MCP discovery. Without it, a discovery failure is only a warning and direct `config.toml` parsing remains the fallback. |
 | `-v`, `--verbose` | No | Info logs | Enable debug diagnostics; repeat (`-vv`) for trace. `--log-tool-calls` is an alias. See **[[Audit Logging]]**. |
 | `--audit <FILE>` | No | Disabled | Append privacy-preserving tool-activity events to a JSONL file. `--audit-log` is an alias. |
@@ -80,7 +80,7 @@ Interactive setup wizard. Configures project scope, native OpenAI tunnel credent
 
 | Flag | Default | What it does |
 |------|---------|--------------|
-| `--config <PATH>` | `./codex.config.json` | Which config file the wizard writes. |
+| `--config <PATH>` | `CODEX_FREE_CONFIG`, then `~/.codex-free/codex.config.json` | Which config file the wizard writes. By default it writes the user-level config (creating `~/.codex-free/` if needed); pass `--config` or set `CODEX_FREE_CONFIG` to write elsewhere. |
 | `--work-dir <DIR>` | — | Initial value for the project-directory prompt. |
 
 ```bash

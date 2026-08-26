@@ -59,7 +59,7 @@ Why these exist: Codex puts its brief in a system prompt, the OS/shell in an `<e
 | Tool | Description |
 |------|-------------|
 | `list_projects` | Search the read-only project catalogue before binding. Returns relative selectors, names, aliases, descriptions, trust metadata, and sanitized warnings. It **never** selects a project. |
-| `set_project_root` | Bind the current ChatGPT conversation to one existing directory beneath the access root. Re-selecting the same directory is idempotent; switching is rejected. |
+| `set_project_root` | Bind the current ChatGPT conversation to one project beneath the access root. `path` may be an existing directory, a `list_projects` selector, or a **GitHub URL** (HTTPS/SSH repo root, HTTPS `/tree/<branch>`, or HTTPS `/pull/<number>`) — Codex Free reuses an unambiguous local checkout or `git clone`s into `projectCloneDir`, fetching the exact ref into a detached worktree for branch/PR URLs. Re-selecting the same directory is idempotent; switching is rejected. |
 
 See **[[Multi-Project Mode]]**.
 

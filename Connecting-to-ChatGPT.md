@@ -21,6 +21,10 @@ Codex Free connects to ChatGPT through a developer-mode connector. There are two
 
 There is **no server URL to enter** in this mode. OpenAI routes the selected tunnel to the supervised client, which supplies Codex Free's generated per-process bearer on the local hop. The startup banner prints the runtime-only `/readyz` and `/metrics` URLs; it does not advertise an admin UI because `tunnel-client-runtime` omits that surface.
 
+### Optional: gate the connector with a shared secret
+
+Set `conversationAuthToken` in `codex.config.json` (32–256 ASCII bytes) to require each new chat to prove it before any tool works. When it's set, every tool except `authenticate` is refused until the conversation calls `authenticate` with the matching token; after that, the grant is remembered for that ChatGPT conversation (restored across MCP reconnects and restarts from a hashed record under `~/.codex-free/conversation-authorizations/`, or scoped to the transport session for non-ChatGPT clients). Leave it unset to allow any conversation that can reach the connector. The wizard does **not** create this token — add it by hand. See **[[Configuration]]** and **[[Security Model]]**.
+
 ### One-time tunnel setup
 
 1. Create or obtain a tunnel ID in [OpenAI Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels).

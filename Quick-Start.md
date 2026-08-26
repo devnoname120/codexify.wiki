@@ -20,14 +20,14 @@ The wizard walks you through everything:
 
 1. **Which directory ChatGPT may access**, and whether it's a single project or a multi-project *access root* (see **[[Multi-Project Mode]]**).
 2. **Creating an OpenAI Secure MCP Tunnel** — it prints the exact OpenAI Platform link.
-3. **Entering the tunnel ID and a restricted runtime API key.** The key is typed without terminal echo and stored in a dedicated per-tunnel file under `~/.codex-free/openai-tunnel/credentials/`. On Unix, that directory and file are locked to your user. Your `codex.config.json` receives only a `file:` *reference* — never the key itself — and any unrelated settings already in that file are preserved.
+3. **Entering the tunnel ID and a restricted runtime API key.** The key is typed without terminal echo and stored in a dedicated per-tunnel file under `~/.codex-free/openai-tunnel/credentials/`. On Unix, that directory and file are locked to your user. Your config receives only a `file:` *reference* — never the key itself — and any unrelated settings already in that file are preserved. By default the wizard writes the **user-level** config at `~/.codex-free/codex.config.json` (honoring `CODEX_FREE_CONFIG` if set); pass `--config` to write elsewhere.
 4. **Creating the matching ChatGPT developer-mode connector** — it prints the ChatGPT link and the exact values to enter.
 5. Optionally **starting the server immediately** so ChatGPT can scan the live connector. Keep that process running while you use the connector.
 
 Useful flags:
 
 ```bash
-codex-free quickstart --config /path/to/codex.config.json   # write a different config file
+codex-free quickstart --config /path/to/codex.config.json   # write elsewhere (default: ~/.codex-free/codex.config.json)
 codex-free quickstart --work-dir /path/to/project           # change the directory shown first
 ```
 
