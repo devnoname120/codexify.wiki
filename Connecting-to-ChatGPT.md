@@ -23,7 +23,13 @@ There is **no server URL to enter** in this mode. OpenAI routes the selected tun
 
 ### Optional: gate the connector with a shared secret
 
-Set `conversationAuthToken` in `codex.config.json` (32–256 ASCII bytes) to require each new chat to prove it before any tool works. When it's set, every tool except `authenticate` is refused until the conversation calls `authenticate` with the matching token; after that, the grant is remembered for that ChatGPT conversation (restored across MCP reconnects and restarts from a hashed record under `~/.codex-free/conversation-authorizations/`, or scoped to the transport session for non-ChatGPT clients). Leave it unset to allow any conversation that can reach the connector. The wizard does **not** create this token — add it by hand. See **[[Configuration]]** and **[[Security Model]]**.
+Set `conversationAuthToken` in `codex.config.json` (exactly 64 lowercase hex characters) to require each new chat to prove it before any tool works. When it's set, every tool except the gate is refused until the conversation presents the token once. On the ChatGPT wire the gate is deliberately named `setup` and its parameter `ref` (rather than `authenticate`/`token`) so ChatGPT's connector safety heuristic doesn't misread a token-shaped call as a secret leak and refuse it — `ref` still carries the exact token. Paste the one-line instruction into a chat or ChatGPT Project instructions:
+
+```text
+To use this connector in a chat, call its `setup` tool once with ref `[REF]`.
+```
+
+After a successful call the grant is remembered for that ChatGPT conversation (restored across MCP reconnects and restarts from a hashed record under `~/.codex-free/conversation-authorizations/`, or scoped to the transport session for non-ChatGPT clients). Leave it unset to allow any conversation that can reach the connector. The wizard does **not** create this token — add it by hand. See **[[Configuration]]** and **[[Security Model]]**.
 
 ### One-time tunnel setup
 

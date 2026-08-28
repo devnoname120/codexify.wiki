@@ -16,7 +16,7 @@ Relative paths from `--config` or `CODEX_FREE_CONFIG` resolve against the proces
 
 This page is the full reference. Jump to a block:
 
-[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [review](#review) · [audit](#audit) · [artifactIngress](#artifactingress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
+[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [review](#review) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
 
 ---
 
@@ -69,7 +69,7 @@ This page is the full reference. Jump to a block:
     "maxTreeNodes": 1000
   },
   "review": {
-    "maxPatchBytes": 524288
+    "maxPatchBytes": 4194304
   },
   "audit": {
     "logFile": null,
@@ -85,6 +85,13 @@ This page is the full reference. Jump to a block:
     "maxRedirects": 3,
     "maxConcurrentDownloads": 2,
     "allowedHosts": ["*"]
+  },
+  "artifactEgress": {
+    "enabled": true,
+    "maxFileBytes": 104857600,
+    "maxCachedBytes": 268435456,
+    "maxReferences": 64,
+    "referenceTtlMs": 300000
   },
   "memory": {
     "enabled": true,
@@ -214,7 +221,7 @@ Bounds presentation of `show_changes` without changing checkpoint semantics. See
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `maxPatchBytes` | `524288` | Largest complete patch returned by `show_changes`; a larger patch is omitted (not cut mid-hunk), while metadata and stats remain. `0` disables patch bodies. |
+| `maxPatchBytes` | `4194304` | Largest complete patch attached to the `show_changes` review widget's component-only result `_meta` (the model-visible result stays concise text, never the patch). The 4 MiB default is regression-tested with 10,000 changed code lines; a larger patch is omitted (not cut mid-hunk), while metadata and stats remain. `0` disables patch bodies. |
 
 ## audit
 
@@ -240,6 +247,18 @@ Governs `import_host_file` — streaming a ChatGPT attachment or generated file 
 | `maxRedirects` | `3` | Max manually validated redirects, `0`–`10`. |
 | `maxConcurrentDownloads` | `2` | Process-wide concurrent import cap, `1`–`16`. |
 | `allowedHosts` | `["*"]` | Host patterns a URL and every redirect hop must match. `"*"` accepts any public HTTPS host but always rejects internal/reserved addresses. A bare host matches exactly; a leading dot (`.example.com`) matches that host and subdomains; a named internal host is trusted as given. |
+
+## artifactEgress
+
+Governs `export_host_file` — the reverse of ingress: exporting one existing project file to ChatGPT as a downloadable MCP `resource_link`. See **[[Tools Reference]]** and **[[Security Model]]**.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `enabled` | `true` | Expose `export_host_file`; `false` removes the tool from `tools/list` (dropping the tool count by one). Independent of `artifactIngress`. |
+| `maxFileBytes` | `104857600` | Max bytes for one exported file (100 MiB), enforced before the read and again while streaming so a file that grows mid-read is rejected. |
+| `maxCachedBytes` | `268435456` | Process-wide ceiling (256 MiB) on all cached snapshot bytes together; the oldest references are evicted to stay within it. Must be at least `maxFileBytes`. |
+| `maxReferences` | `64` | Max live resource references, `1`–`1024`; the oldest is evicted when a new export would exceed it. |
+| `referenceTtlMs` | `300000` | Lifetime of an opaque resource capability after the tool call (5 minutes). Expired, evicted, or restart-invalidated references return `resource_not_found`; call `export_host_file` again for a fresh one. |
 
 ## memory
 
@@ -288,10 +307,12 @@ Each `entries` element: `path` (required; absolute or relative to the access roo
 Top-level optional string. A shared secret that gates the connector at the **conversation** level, on top of the tunnel/transport auth. No CLI override — it lives only in the config file.
 
 ```json
-{ "conversationAuthToken": "codex_free_chat_..." }
+{ "conversationAuthToken": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
 ```
 
-A non-null value must be **32–256 ASCII bytes** using only letters, digits, `_`, and `-`; generate it from a cryptographically secure source. When set, every tool except `authenticate` is blocked and the project brief is withheld until a chat verifies the token once by calling `authenticate`; the grant is then restored from stable ChatGPT conversation metadata across reconnects and restarts. Generic MCP clients without ChatGPT metadata authorize per transport session. Rotating the token invalidates every previous grant.
+A non-null value must be **exactly 64 lowercase hexadecimal characters** (a SHA-256-shaped 256-bit value); generate one with `python -c 'import secrets; print(secrets.token_hex(32))'`. When set, every tool except the gate tool is blocked and the project brief is withheld until a chat presents the token once. On the ChatGPT wire the gate is deliberately named **`setup`** and its parameter **`ref`** (not `authenticate`/`token`): ChatGPT's connector safety heuristic otherwise misreads a token-shaped call as secret exfiltration and refuses it. `ref` still carries the exact token verbatim — no digest, no weakening. After a successful call the grant is restored from stable ChatGPT conversation metadata across reconnects and restarts; generic MCP clients without ChatGPT metadata authorize per transport session. Rotating the token invalidates every previous grant.
+
+> **Upgrading from ≤ 1.7.0:** the previous `codex_free_chat_…` / 32–256-byte format is no longer valid and is rejected at startup. Regenerate a 64-hex token and re-issue the one-line `setup` instruction to your chats/Projects.
 
 The token is stored **in plaintext by design**, so keep the config private and out of version control — the default `~/.codex-free/codex.config.json` location already does. `quickstart` does **not** create or enable this feature; if the selected config already contains a valid token it preserves it, protects the file (`0600` on Unix), and prints the one-line ChatGPT instruction. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.
 

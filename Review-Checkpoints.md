@@ -21,7 +21,7 @@ It accepts:
 | `advance` | `true` *(default)* / `false` | Whether to move the `last_review` baseline forward. Use `false` for a read-only inspection. |
 | `include_patch` | boolean | Whether to include the unified patch body. |
 
-The result contains a concise text summary, structured aggregate counts, bounded file records, rename sources, binary markers, warnings, and a **complete unified binary patch** when it fits `review.maxPatchBytes` (default 512 KiB). An oversized patch is **omitted explicitly** rather than returned as invalid partial hunks — metadata and stats remain available. Set `review.maxPatchBytes` to `0` to disable patch bodies entirely.
+The **model-visible** result is a concise text summary with aggregate counts, checkpoint status, and warnings — deliberately no `structuredContent`. The complete payload (bounded file records, rename sources, binary markers, warnings, and a **complete unified binary patch**) is attached to component-only result `_meta`, which ChatGPT forwards to the review widget without adding the diff to model context. The patch is included when it fits `review.maxPatchBytes` (default 4 MiB, regression-tested with 10,000 changed code lines); an oversized patch is **omitted explicitly** rather than returned as invalid partial hunks — metadata and stats remain available. Set `review.maxPatchBytes` to `0` to disable patch bodies entirely.
 
 ## What it does — and doesn't — touch
 
@@ -53,7 +53,7 @@ Mutating tool calls and `show_changes` are serialized for the same owner/project
 
 ## The review card
 
-Codex Free advertises the standard MCP Apps extension and serves a self-contained resource at `ui://codex-free/review/mcp-app.html`. Compatible ChatGPT developer connectors render `show_changes` as a file/statistic/patch card — no separate web service or public app publication needed. Clients that ignore MCP Apps metadata still get the same ordinary MCP result. The card updates at the `show_changes` tool-call boundary; it is **not** a continuous filesystem watcher.
+Codex Free advertises the standard MCP Apps extension and serves a self-contained resource at `ui://codex-free/review/v2/mcp-app.html` (the prior unversioned URI stays readable so historical cards still remount). Compatible ChatGPT developer connectors render `show_changes` as a file/statistic/patch card from the component-only result metadata — no separate web service or public app publication needed. Clients that ignore MCP Apps metadata receive only the concise ordinary text result. The card is compact (single-line file list, collapsed per-file diffs, a reveal control for larger change sets), and its overall/ per-file/ larger-file-list disclosure state persists across ChatGPT widget remounts through private widget state. The card updates at the `show_changes` tool-call boundary; it is **not** a continuous filesystem watcher.
 
 ---
 

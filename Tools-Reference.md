@@ -1,6 +1,6 @@
 # Tools Reference
 
-These are the tools Codex Free exposes to ChatGPT. **27 in default single-project mode, 29 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file`, dropping the count by one. When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
+These are the tools Codex Free exposes to ChatGPT. **28 in default single-project mode, 30 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
 
 Every project-scoped path resolves relative to the **active project root**: `--work-dir` in single-project mode, or the root the current ChatGPT conversation selected in multi-project mode.
 
@@ -15,9 +15,10 @@ Cheaper and safer than shelling out for the same job, and identical on Windows a
 | `read_file` | Read a file's contents, a bounded window at a time, with optional line offset/limit. |
 | `write_file` | Write content to a file, creating parent directories if needed. |
 | `import_host_file` | Stream one ChatGPT attachment or generated file into a new project-relative path, with bounded size, SHA-256 verification, and atomic no-overwrite publication. *(Removed when `artifactIngress.enabled` is `false`.)* |
+| `export_host_file` | Snapshot one project-relative file and return a short-lived, opaque MCP `resource_link` ChatGPT can download — no local path or base64 text. Immutable bytes behind a 256-bit capability, bounded by `artifactEgress`. *(Removed when `artifactEgress.enabled` is `false`.)* |
 | `run_command` | Execute a command in the work directory (allowlist-restricted by `allowedCommands`). |
 | `git_status` | Show git status, parsed into changed files with status codes. |
-| `show_changes` | Compare the working tree with the project-open or last-review checkpoint, optionally advancing the baseline; compatible hosts render an interactive review card. See **[[Review Checkpoints]]**. |
+| `show_changes` | Compare the working tree with the project-open or last-review checkpoint, optionally advancing the baseline. The model-visible result is concise text; the full file records and bounded patch ride in component-only result `_meta` for the interactive review card, not model context. See **[[Review Checkpoints]]**. |
 | `git_push` | Push commits to a remote. |
 | `git_commit` | Create a commit, optionally staging all tracked changes. |
 | `git_log` | Show recent commit history. |
@@ -90,7 +91,7 @@ The default comes from `$SHELL` on every platform — so starting the server fro
 
 ## Structured output
 
-Every tool that advertises an `outputSchema` also returns matching `structuredContent`. `exec_command`/`write_stdin` return Codex's unified-exec object; `show_changes` returns its review summary; `import_host_file` returns destination + byte count + SHA-256 receipt; `clock_curr_time` returns `{ current_time }`; `get_environment` returns the environment object; `get_project_doc` returns `{ files, content }`; `skills_list` returns `{ skills, content }`. The rest return `{ content: <text> }`.
+Every tool that advertises an `outputSchema` also returns matching `structuredContent`. `exec_command`/`write_stdin` return Codex's unified-exec object; `import_host_file` returns destination + byte count + SHA-256 receipt; `export_host_file` returns its immutable-snapshot receipt plus a standard MCP `resource_link`; `clock_curr_time` returns `{ current_time }`; `get_environment` returns the environment object; `get_project_doc` returns `{ files, content }`; `skills_list` returns `{ skills, content }`. The rest return `{ content: <text> }`. `show_changes` is the deliberate exception: it advertises **no** output schema, keeping its review payload in component-only result `_meta` rather than model-visible `structuredContent`.
 
 ---
 
