@@ -5,10 +5,10 @@ By default the server is pinned to one project: `--work-dir` *is* the project ro
 Enable it with `--multi-project` or `"multiProject": true`.
 
 ```bash
-codex-free --work-dir /path/to/projects --multi-project
+codexify --work-dir /path/to/projects --multi-project
 ```
 
-One static `codex.config.json` is still read once at startup; selection changes only the *effective work directory* the project tools use, never the server configuration itself.
+One static `codexify.config.json` is still read once at startup; selection changes only the *effective work directory* the project tools use, never the server configuration itself.
 
 ---
 
@@ -17,7 +17,7 @@ One static `codex.config.json` is still read once at startup; selection changes 
 Each conversation binds a project **exactly once**, through `set_project_root`. When the exact path isn't known, `list_projects` provides a search step first.
 
 - **Path rules.** The path is relative to the access root or absolute, but its canonical target must be an existing directory *inside* that root. Traversal (`..`) and symlink escapes are rejected *after* canonicalization, so a link pointing outside can't smuggle a selection past the check.
-- **GitHub URLs.** `path` may instead be a GitHub URL — an HTTPS or SSH repository-root URL, an HTTPS branch URL ending `/tree/<branch>`, or an HTTPS pull-request URL ending `/pull/<number>`. Codex Free reuses an unambiguous matching local checkout, or runs a non-interactive `git clone` into the configured clone directory (`projectCloneDir` / `--project-clone-dir`, defaulting to the access root) before binding. Branch and PR URLs fetch the exact requested ref; if an existing source checkout sits on another commit, Codex Free leaves it untouched and binds a **detached managed worktree** at the requested commit — so worktree mode `never` requires the source checkout to already be at that target.
+- **GitHub URLs.** `path` may instead be a GitHub URL — an HTTPS or SSH repository-root URL, an HTTPS branch URL ending `/tree/<branch>`, or an HTTPS pull-request URL ending `/pull/<number>`. Codexify reuses an unambiguous matching local checkout, or runs a non-interactive `git clone` into the configured clone directory (`projectCloneDir` / `--project-clone-dir`, defaulting to the access root) before binding. Branch and PR URLs fetch the exact requested ref; if an existing source checkout sits on another commit, Codexify leaves it untouched and binds a **detached managed worktree** at the requested commit — so worktree mode `never` requires the source checkout to already be at that target.
 - **Binding scope.** The binding belongs to the **ChatGPT conversation**, keyed from `_meta["openai/session"]` (hashed, never stored raw). Simultaneous chats can hold different projects, and a later turn recovers its own root after MCP reconnects or a server restart. A client with no ChatGPT conversation metadata falls back to a binding that lasts only the current MCP transport session.
 - **No switching.** A conversation cannot switch roots once bound — start another chat for another project. Re-selecting the same canonical path is idempotent.
 - **Before selection.** Project-scoped tools are unavailable and say why. `list_projects` and `set_project_root` are the two project-independent tools present for this workflow.
@@ -33,7 +33,7 @@ Each conversation binds a project **exactly once**, through `set_project_root`. 
    trust_level = "trusted"
    ```
 
-   Codex Free reads those paths as *candidates*. It doesn't treat the table as exhaustive — entries may be stale or lack descriptions.
+   Codexify reads those paths as *candidates*. It doesn't treat the table as exhaustive — entries may be stale or lack descriptions.
 
 2. **Explicit `projectCatalog.entries`** — operator-authored providers that can add aliases/descriptions or supply projects absent from the native table:
 
@@ -44,8 +44,8 @@ Each conversation binds a project **exactly once**, through `set_project_root`. 
        "codexConfig": { "enabled": true, "trustedOnly": true },
        "entries": [
          {
-           "path": "codex-free",
-           "name": "Codex Free",
+           "path": "codexify",
+           "name": "Codexify",
            "aliases": ["ChatGPT MCP bridge"],
            "description": "Rust MCP bridge exposing local programming tools to ChatGPT"
          }
@@ -54,7 +54,7 @@ Each conversation binds a project **exactly once**, through `set_project_root`. 
    }
    ```
 
-Every candidate still passes Codex Free's own checks: it must exist, resolve to a directory, and canonicalize to the access root itself or a descendant. Missing entries, files, and symlink escapes are skipped; duplicate canonical targets are merged. **Native Codex trust is only catalogue metadata plus the default `trustedOnly` filter — it never grants access outside `--work-dir`, and neither does an explicit entry.**
+Every candidate still passes Codexify's own checks: it must exist, resolve to a directory, and canonicalize to the access root itself or a descendant. Missing entries, files, and symlink escapes are skipped; duplicate canonical targets are merged. **Native Codex trust is only catalogue metadata plus the default `trustedOnly` filter — it never grants access outside `--work-dir`, and neither does an explicit entry.**
 
 `list_projects` returns a selector relative to the access root, passable unchanged as `set_project_root.path`. Its optional query matches names, aliases, descriptions, and selectors case-insensitively with exact/prefix/substring ranking. **It never binds automatically** — if several results are plausible, the agent's instructions require it to ask you rather than guess, because a wrong binding can't be changed in that conversation.
 
@@ -68,15 +68,15 @@ The native table is read **live** on every `list_projects` call, so newly truste
 
 ## Managing bindings
 
-To clear a stray binding, delete its file under `~/.codex-free/conversation-projects/`. There is no tool to re-point an already-bound conversation. A managed worktree stays referenced while its binding exists; startup cleanup skips referenced or dirty worktrees and only removes older clean, unreferenced entries beyond `keepCount`.
+To clear a stray binding, delete its file under `~/.codexify/conversation-projects/`. There is no tool to re-point an already-bound conversation. A managed worktree stays referenced while its binding exists; startup cleanup skips referenced or dirty worktrees and only removes older clean, unreferenced entries beyond `keepCount`.
 
 ## Inspecting the catalogue without starting a server
 
 ```bash
-codex-free projects list --work-dir /path/to/projects
-codex-free projects list --work-dir /path/to/projects --query "codex free"
-codex-free projects list --work-dir /path/to/projects --json
-codex-free projects list --work-dir /path/to/projects --show-skipped
+codexify projects list --work-dir /path/to/projects
+codexify projects list --work-dir /path/to/projects --query "codexify"
+codexify projects list --work-dir /path/to/projects --json
+codexify projects list --work-dir /path/to/projects --show-skipped
 ```
 
 `--show-skipped` (local-only) also prints paths rejected as missing, untrusted, or outside the access root, plus merged duplicates. See **[[CLI Reference]]**.
@@ -85,7 +85,7 @@ codex-free projects list --work-dir /path/to/projects --show-skipped
 
 ## Security note
 
-Multi-project selection isolates Codex Free's structured tools and per-conversation state — **it is not an OS sandbox.** The *entire access-root subtree is intentionally selectable* by a new conversation, so treat the whole subtree as sensitive. See **[[Security Model]]**.
+Multi-project selection isolates Codexify's structured tools and per-conversation state — **it is not an OS sandbox.** The *entire access-root subtree is intentionally selectable* by a new conversation, so treat the whole subtree as sensitive. See **[[Security Model]]**.
 
 ---
 

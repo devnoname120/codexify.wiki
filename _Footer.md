@@ -1,1 +1,1 @@
-[Repository](https://github.com/hypnguyen1209/codex-free) · [Releases](https://github.com/hypnguyen1209/codex-free/releases) · [Report an issue](https://github.com/hypnguyen1209/codex-free/issues) · MIT License
+[Repository](https://github.com/devnoname120/codexify) · [Releases](https://github.com/devnoname120/codexify/releases) · [Report an issue](https://github.com/devnoname120/codexify/issues) · MIT License

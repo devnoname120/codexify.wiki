@@ -1,6 +1,6 @@
 # Audit Logging
 
-Codex Free can record an append-only log of every tool call — **without** leaking your source, paths, credentials, or output. It's separate from diagnostic tracing and disabled unless you configure a file.
+Codexify can record an append-only log of every tool call — **without** leaking your source, paths, credentials, or output. It's separate from diagnostic tracing and disabled unless you configure a file.
 
 ---
 
@@ -15,14 +15,14 @@ These are two different things:
 | Default | `info` | Off |
 
 **Diagnostics:**
-- `-v` → `codex_free=debug,rmcp=warn`: tool-start events, hashed context, argument *field names*, duration, output accounting.
-- `-vv` → `codex_free=trace`: adds a fully redacted argument-shape summary.
-- `RUST_LOG` overrides `-v`/`-vv` for protocol-level detail: `RUST_LOG=codex_free=trace,rmcp=warn codex-free …`
+- `-v` → `codexify=debug,rmcp=warn`: tool-start events, hashed context, argument *field names*, duration, output accounting.
+- `-vv` → `codexify=trace`: adds a fully redacted argument-shape summary.
+- `RUST_LOG` overrides `-v`/`-vv` for protocol-level detail: `RUST_LOG=codexify=trace,rmcp=warn codexify …`
 
 ## Turning on the audit log
 
 ```bash
-codex-free --work-dir /path/to/project --audit ~/.codex-free/audit/tools.jsonl
+codexify --work-dir /path/to/project --audit ~/.codexify/audit/tools.jsonl
 ```
 
 The append-only JSONL stream starts with `audit_started` (server version, OS process, random run ID, command-preview policy), then emits `tool_start` and `tool_finish` records. Each tool record carries:
@@ -41,13 +41,13 @@ The append-only JSONL stream starts with `audit_started` (server version, OS pro
 Shell commands can contain credentials, source, paths, and env values, so previews are off by default:
 
 ```bash
-codex-free --work-dir /path/to/project \
-  --audit ~/.codex-free/audit/tools.jsonl \
+codexify --work-dir /path/to/project \
+  --audit ~/.codexify/audit/tools.jsonl \
   --audit-command-preview \
   --audit-redact-env GITHUB_TOKEN
 ```
 
-Before a preview is written, Codex Free replaces the local MCP bearer, configured MCP-server env values, the referenced OpenAI tunnel key (when readable), values named by `audit.redactEnv` / `--audit-redact-env`, common secret-bearing env vars, and common `--token`, `API_KEY=…`, and `Bearer …` forms — then caps the preview at `commandPreviewMaxBytes`. **This is defense in depth, not a proof that a command contains no secret literal.** Leave previews disabled when command text itself is sensitive.
+Before a preview is written, Codexify replaces the local MCP bearer, configured MCP-server env values, the referenced OpenAI tunnel key (when readable), values named by `audit.redactEnv` / `--audit-redact-env`, common secret-bearing env vars, and common `--token`, `API_KEY=…`, and `Bearer …` forms — then caps the preview at `commandPreviewMaxBytes`. **This is defense in depth, not a proof that a command contains no secret literal.** Leave previews disabled when command text itself is sensitive.
 
 ## Config equivalents
 

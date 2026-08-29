@@ -34,16 +34,16 @@ The parent directory comes from, in order: `worktrees.root` → `--worktree-root
 - `never` *(default)* — don't touch the upstream.
 - `best-effort` — refresh a tracked upstream before creating the worktree, **without** making a fetch failure fatal.
 
-When unset, Codex Free reads Codex Desktop's `worktree-upstream-refresh-mode`.
+When unset, Codexify reads Codex Desktop's `worktree-upstream-refresh-mode`.
 
 ## Cleanup
 
-On startup Codex Free sweeps old managed worktrees:
+On startup Codexify sweeps old managed worktrees:
 
 - `autoCleanupEnabled` (default `true`) — remove old unreferenced worktrees **only when their working trees are clean**.
 - `keepCount` (default `15`) — retain this many newest unreferenced managed worktrees before considering the rest as cleanup candidates.
 
-Cleanup **skips referenced or dirty worktrees**. A managed worktree stays referenced while its conversation binding exists — so deleting a binding (under `~/.codex-free/conversation-projects/`) is what eventually makes its worktree a cleanup candidate.
+Cleanup **skips referenced or dirty worktrees**. A managed worktree stays referenced while its conversation binding exists — so deleting a binding (under `~/.codexify/conversation-projects/`) is what eventually makes its worktree a cleanup candidate.
 
 ## The setup-script gate (read this)
 

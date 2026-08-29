@@ -1,4 +1,4 @@
-### Codex Free
+### Codexify
 
 **Getting started**
 - [[Home]]

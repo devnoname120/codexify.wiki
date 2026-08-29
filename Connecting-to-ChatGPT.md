@@ -1,15 +1,15 @@
 # Connecting to ChatGPT
 
-Codex Free connects to ChatGPT through a developer-mode connector. There are two connection styles: the **native OpenAI tunnel** (recommended — no public URL) and an **externally managed tunnel** (you run the proxy).
+Codexify connects to ChatGPT through a developer-mode connector. There are two connection styles: the **native OpenAI tunnel** (recommended — no public URL) and an **externally managed tunnel** (you run the proxy).
 
 ---
 
 ## With the native OpenAI tunnel (recommended)
 
 1. In ChatGPT, enable **Developer mode**.
-2. Configure `openaiTunnel` in `codex.config.json` (or use `codex-free quickstart`), export the referenced runtime key, and start Codex Free. Keep the process running for connector discovery and every tool call.
+2. Configure `openaiTunnel` in `codexify.config.json` (or use `codexify quickstart`), export the referenced runtime key, and start Codexify. Keep the process running for connector discovery and every tool call.
 3. In ChatGPT's connector/plugin settings, create a developer-mode connector with **Connection type: Tunnel**.
-4. Select the same tunnel ID that Codex Free reports as **ready**. Set **Authentication** to **None**.
+4. Select the same tunnel ID that Codexify reports as **ready**. Set **Authentication** to **None**.
 5. Set the connector's permissions to **Allow all actions** if you don't want per-call confirmations.
 6. Enable the connector in a new chat and open with:
 
@@ -19,17 +19,17 @@ Codex Free connects to ChatGPT through a developer-mode connector. There are two
    Task: <what you want done>
    ```
 
-There is **no server URL to enter** in this mode. OpenAI routes the selected tunnel to the supervised client, which supplies Codex Free's generated per-process bearer on the local hop. The startup banner prints the runtime-only `/readyz` and `/metrics` URLs; it does not advertise an admin UI because `tunnel-client-runtime` omits that surface.
+There is **no server URL to enter** in this mode. OpenAI routes the selected tunnel to the supervised client, which supplies Codexify's generated per-process bearer on the local hop. The startup banner prints the runtime-only `/readyz` and `/metrics` URLs; it does not advertise an admin UI because `tunnel-client-runtime` omits that surface.
 
 ### Optional: gate the connector with a shared secret
 
-Set `conversationAuthToken` in `codex.config.json` (exactly 64 lowercase hex characters) to require each new chat to prove it before any tool works. When it's set, every tool except the gate is refused until the conversation presents the token once. On the ChatGPT wire the gate is deliberately named `setup` and its parameter `ref` (rather than `authenticate`/`token`) so ChatGPT's connector safety heuristic doesn't misread a token-shaped call as a secret leak and refuse it — `ref` still carries the exact token. Paste the one-line instruction into a chat or ChatGPT Project instructions:
+Set `conversationAuthToken` in `codexify.config.json` (exactly 64 lowercase hex characters) to require each new chat to prove it before any tool works. When it's set, every tool except the gate is refused until the conversation presents the token once. On the ChatGPT wire the gate is deliberately named `setup` and its parameter `ref` (rather than `authenticate`/`token`) so ChatGPT's connector safety heuristic doesn't misread a token-shaped call as a secret leak and refuse it — `ref` still carries the exact token. Paste the one-line instruction into a chat or ChatGPT Project instructions:
 
 ```text
 To use this connector in a chat, call its `setup` tool once with ref `[REF]`.
 ```
 
-After a successful call the grant is remembered for that ChatGPT conversation (restored across MCP reconnects and restarts from a hashed record under `~/.codex-free/conversation-authorizations/`, or scoped to the transport session for non-ChatGPT clients). Leave it unset to allow any conversation that can reach the connector. The wizard does **not** create this token — add it by hand. See **[[Configuration]]** and **[[Security Model]]**.
+After a successful call the grant is remembered for that ChatGPT conversation (restored across MCP reconnects and restarts from a hashed record under `~/.codexify/conversation-authorizations/`, or scoped to the transport session for non-ChatGPT clients). Leave it unset to allow any conversation that can reach the connector. The wizard does **not** create this token — add it by hand. See **[[Configuration]]** and **[[Security Model]]**.
 
 ### One-time tunnel setup
 
@@ -50,20 +50,20 @@ After a successful call the grant is remembered for that ChatGPT conversation (r
 
    ```bash
    export CONTROL_PLANE_API_KEY='...'
-   codex-free --work-dir /path/to/your/project
+   codexify --work-dir /path/to/your/project
    ```
 
-The wizard (`codex-free quickstart`) does all of this for you and stores the key in a locked-down `file:` reference under `~/.codex-free/openai-tunnel/credentials/` — see **[[Quick Start]]**.
+The wizard (`codexify quickstart`) does all of this for you and stores the key in a locked-down `file:` reference under `~/.codexify/openai-tunnel/credentials/` — see **[[Quick Start]]**.
 
 ### Using a preinstalled tunnel client
 
-Set `openaiTunnel.clientPath` or pass `--openai-tunnel-client /path/to/tunnel-client-runtime`. Codex Free still checks the binary's version surface and required flags before starting it.
+Set `openaiTunnel.clientPath` or pass `--openai-tunnel-client /path/to/tunnel-client-runtime`. Codexify still checks the binary's version surface and required flags before starting it.
 
 ---
 
 ## With an externally managed tunnel
 
-1. Start Codex Free **without** `openaiTunnel` (add `--multi-project` for one connector shared across projects).
+1. Start Codexify **without** `openaiTunnel` (add `--multi-project` for one connector shared across projects).
 2. Put an **authenticated** reverse proxy or tunnel in front of port `3000`.
 3. Create a URL-based developer connector whose server URL is the resulting HTTPS URL with `/mcp` appended.
 4. Configure the connector authentication your client supports, and enforce access controls at the proxy/tunnel layer.

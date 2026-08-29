@@ -1,6 +1,6 @@
 # How It Works
 
-This page traces Codex Free end-to-end: how a request from ChatGPT reaches a tool on your machine, and everything the server does around each call. If you only read one "under the hood" page, read this one.
+This page traces Codexify end-to-end: how a request from ChatGPT reaches a tool on your machine, and everything the server does around each call. If you only read one "under the hood" page, read this one.
 
 ---
 
@@ -11,10 +11,10 @@ flowchart LR
     ChatGPT["ChatGPT Web Pro"]
     Tunnel["OpenAI Secure MCP Tunnel"]
     Client["Official OpenAI\ntunnel-client-runtime\n(supervised)"]
-    Server["Codex Free\nMCP Bridge\n127.0.0.1:3000"]
+    Server["Codexify\nMCP Bridge\n127.0.0.1:3000"]
     Tools["Tool Registry"]
     WorkDir[("Active project root")]
-    State[("~/.codex-free\nplan + notes")]
+    State[("~/.codexify\nplan + notes")]
     Upstream[("Bridged MCP servers")]
 
     ChatGPT <-->|"connector calls"| Tunnel
@@ -26,15 +26,15 @@ flowchart LR
     Tools -.->|"if configured"| Upstream
 ```
 
-The key property: **traffic is outbound-only**. Codex Free listens on `127.0.0.1`. The tunnel client dials *out* to OpenAI over HTTPS and forwards tunnel traffic back to the authenticated loopback endpoint. No inbound port is opened, and there's no public URL.
+The key property: **traffic is outbound-only**. Codexify listens on `127.0.0.1`. The tunnel client dials *out* to OpenAI over HTTPS and forwards tunnel traffic back to the authenticated loopback endpoint. No inbound port is opened, and there's no public URL.
 
 ---
 
 ## 1. Startup
 
-When you run `codex-free --work-dir …`, before it accepts any traffic the server:
+When you run `codexify --work-dir …`, before it accepts any traffic the server:
 
-1. **Reads config.** Loads `codex.config.json` (or the built-in defaults if missing) and applies CLI-flag overrides. The startup banner reports the effective settings.
+1. **Reads config.** Loads `codexify.config.json` (or the built-in defaults if missing) and applies CLI-flag overrides. The startup banner reports the effective settings.
 2. **Resolves the mode.** Single-project (default), multi-project (`--multi-project`), and native-tunnel vs legacy/external — see [below](#the-three-connection-modes).
 3. **Discovers MCP upstreams.** Reads `$CODEX_HOME/config.toml` (read-only) for `[mcp_servers.*]`, optionally enriches via `codex mcp list/get --json`, then applies your `mcpServers` overlays. Each upstream is connected and its tools listed. The banner names every one — including failures. See **[[Bridging MCP Servers]]**.
 4. **Installs/verifies the tunnel runtime** (native mode only). Downloads the pinned official client if absent, checks it against an embedded SHA-256, and starts it. The server reports ready only after `/readyz` passes and a control-plane poll succeeds.
@@ -42,7 +42,7 @@ When you run `codex-free --work-dir …`, before it accepts any traffic the serv
 
 ## 2. A conversation connects (the `initialize` handshake)
 
-When ChatGPT (or any MCP client) opens a session, the server returns an `initialize` response. Its `instructions` field is where Codex Free layers Codex's operating brief, in Codex's own order, each part outranking the one above it:
+When ChatGPT (or any MCP client) opens a session, the server returns an `initialize` response. Its `instructions` field is where Codexify layers Codex's operating brief, in Codex's own order, each part outranking the one above it:
 
 1. **The agent brief** — how to behave (edit carefully, `apply_patch` over rewrites, respect the dirty-worktree rules, keep a plan, report concisely). Ported from Codex's own prompt.
 2. **The environment** — OS, shell, work directory, command policy.
@@ -78,10 +78,10 @@ That last line matters as much as the cap — silent truncation reads as "that w
 
 ## 5. State that outlives the chat
 
-ChatGPT's window is smaller than most real tasks, and a new chat starts blank. Codex Free keeps what's expensive to rediscover:
+ChatGPT's window is smaller than most real tasks, and a new chat starts blank. Codexify keeps what's expensive to rediscover:
 
 - `remember` writes one keyed note; `recall` returns the notes plus the current plan; `update_plan` persists the plan itself.
-- State lives in `~/.codex-free/projects/<name>-<hash>/memory.json`, keyed by the absolute project root — **never inside your repo**.
+- State lives in `~/.codexify/projects/<name>-<hash>/memory.json`, keyed by the absolute project root — **never inside your repo**.
 - In single-project mode, the saved plan and notes are already in front of a new conversation via `instructions`. In multi-project mode they arrive from `get_agent_brief` after the project is selected.
 
 Full detail in **[[Context and Memory]]**.
@@ -102,8 +102,8 @@ Native and multi-project compose — you can run `--multi-project` behind the na
 
 ## A full example, start to finish
 
-1. You run `codex-free --work-dir ~/code/myapp` with an `openaiTunnel` block configured.
-2. Codex Free verifies/starts the tunnel client, connects any bridged MCP servers, and reports ready.
+1. You run `codexify --work-dir ~/code/myapp` with an `openaiTunnel` block configured.
+2. Codexify verifies/starts the tunnel client, connects any bridged MCP servers, and reports ready.
 3. In ChatGPT (Developer mode), you enable the connector for that tunnel and open a chat: *"Call get_agent_brief and follow it for the rest of this chat. Task: fix the failing test in auth.rs."*
 4. ChatGPT calls `get_agent_brief`, receives the environment + `AGENTS.md` + any saved plan, and starts working the way Codex would.
 5. It calls `grep`, `read_file`, `apply_patch`, `exec_command` — all pinned to `~/code/myapp`, all bounded, all optionally audited.

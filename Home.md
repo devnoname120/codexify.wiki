@@ -1,8 +1,8 @@
-# Codex Free
+# Codexify
 
 **Let ChatGPT Web Pro work on the code on your own machine — safely, over an outbound-only tunnel, with no public URL.**
 
-Codex Free is a local [MCP](https://modelcontextprotocol.io) bridge server. It runs on your computer, exposes a curated set of tools (read/write files, run shell commands, git, search, patching, long-running processes, and more), and connects those tools to ChatGPT through OpenAI's native [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). ChatGPT can then act on your project the way [Codex](https://github.com/openai/codex) does — patch files in place, drive interactive processes, keep a plan across a task — while every file access stays pinned to the directory you chose.
+Codexify is a local [MCP](https://modelcontextprotocol.io) bridge server. It runs on your computer, exposes a curated set of tools (read/write files, run shell commands, git, search, patching, long-running processes, and more), and connects those tools to ChatGPT through OpenAI's native [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). ChatGPT can then act on your project the way [Codex](https://github.com/openai/codex) does — patch files in place, drive interactive processes, keep a plan across a task — while every file access stays pinned to the directory you chose.
 
 This wiki is for **people who run the server** — no Rust knowledge required. It takes you from installation, through every command-line argument, to exactly what happens on each tool call.
 
@@ -45,10 +45,10 @@ This wiki is for **people who run the server** — no Rust knowledge required. I
 
 ## One-line mental model
 
-> You point Codex Free at a directory. ChatGPT gets a set of tools locked to that directory. Every tool call runs on your machine, as your user, inside the boundary you set — and you can watch, bound, and audit all of it.
+> You point Codexify at a directory. ChatGPT gets a set of tools locked to that directory. Every tool call runs on your machine, as your user, inside the boundary you set — and you can watch, bound, and audit all of it.
 
 Read **[[Security Model]]** before pointing it at anything sensitive.
 
 ---
 
-*Codex Free is a Rust rewrite of the original Bun + TypeScript `codex-free`, built on tokio + axum and the official `rmcp` SDK. It's open source under the MIT license.*
+*Codexify is a Rust rewrite of the original Bun + TypeScript implementation, built on tokio + axum and the official `rmcp` SDK. It's open source under the MIT license.*

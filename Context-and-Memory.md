@@ -1,6 +1,6 @@
 # Context and Memory
 
-Codex runs against a large context window and keeps its session in a process you control. ChatGPT Web does neither: the window is smaller than most real tasks, and when it fills — or when you open a new chat — the plan and everything learned along the way are gone, with no sign to the model they ever existed. Codex Free attacks both halves.
+Codex runs against a large context window and keeps its session in a process you control. ChatGPT Web does neither: the window is smaller than most real tasks, and when it fills — or when you open a new chat — the plan and everything learned along the way are gone, with no sign to the model they ever existed. Codexify attacks both halves.
 
 ---
 
@@ -27,7 +27,7 @@ Writing to a key that exists **replaces** it, and an empty value **deletes** it 
 Task state lives in:
 
 ```text
-~/.codex-free/projects/<name>-<hash>/memory.json
+~/.codexify/projects/<name>-<hash>/memory.json
 ```
 
 keyed by the **absolute active project root**. Nothing is written into the repository you pointed the server at, and two checkouts of the same repo do not share notes. Multi-project conversations share task state only when they select the same canonical project root.
@@ -37,7 +37,7 @@ Configure it with the `memory` block:
 | Key | Default | |
 |---|---|---|
 | `enabled` | `true` | `false` turns persistence off entirely. |
-| `dir` | `~/.codex-free/projects/<name>-<hash>` | Outside the repo by default. In multi-project mode an explicit `dir` becomes a base directory with a hashed child per project. |
+| `dir` | `~/.codexify/projects/<name>-<hash>` | Outside the repo by default. In multi-project mode an explicit `dir` becomes a base directory with a hashed child per project. |
 | `maxBytes` | `16384` | Budget for all notes together. A note over it is **rejected**, not silently evicted. |
 
 ## ChatGPT project bindings (multi-project)
@@ -45,7 +45,7 @@ Configure it with the `memory` block:
 Separate from task state, project bindings live under:
 
 ```text
-~/.codex-free/conversation-projects/<access-root-hash>/<conversation-hash>.json
+~/.codexify/conversation-projects/<access-root-hash>/<conversation-hash>.json
 ```
 
 The raw `openai/session` value is never written — only its SHA-256-derived key is used as the filename. Each small record holds the canonical access root and selected project root. Delete this directory to forget all conversation bindings. A missing or stale project **fails closed** rather than silently rebinding the conversation elsewhere. Bindings stay enabled even when `memory.enabled` is `false`.

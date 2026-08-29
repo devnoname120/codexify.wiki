@@ -4,15 +4,14 @@
 
 ### Where the config is loaded from
 
-Codex Free resolves **one** server-level `codex.config.json` in this order:
+Codexify resolves **one** server-level `codexify.config.json` in this order:
 
 1. `--config <PATH>`;
-2. the non-empty `CODEX_FREE_CONFIG` environment variable;
-3. an existing `~/.codex-free/codex.config.json` (the user-level default);
-4. an existing `./codex.config.json` in the launch directory — a **warned legacy fallback**, kept only for compatibility;
-5. built-in defaults.
+2. the non-empty `CODEXIFY_CONFIG` environment variable;
+3. an existing `~/.codexify/codexify.config.json` (the user-level default);
+4. built-in defaults.
 
-Relative paths from `--config` or `CODEX_FREE_CONFIG` resolve against the process's startup directory, and those explicit sources are authoritative even when the file is missing (a missing file is tolerated). The startup banner prints the selected path **and its source**. Selecting the legacy working-directory file also prints a migration warning on stderr, because server authority — command, MCP-server, network, tunnel, and worktree policy — should not silently depend on which repository you happened to launch from. Move that file to `~/.codex-free/codex.config.json`, or point at it explicitly with `--config`/`CODEX_FREE_CONFIG`. `quickstart` writes the user-level path by default. See **[[CLI Reference]]** and **[[Security Model]]**.
+Relative paths from `--config` or `CODEXIFY_CONFIG` resolve against the process's startup directory, and those explicit sources are authoritative even when the file is missing (a missing file is tolerated). The startup banner prints the selected path **and its source**. `quickstart` writes the user-level path by default. See **[[CLI Reference]]** and **[[Security Model]]**.
 
 This page is the full reference. Jump to a block:
 
@@ -140,7 +139,7 @@ Controls isolation between conversations that select the same Git project. Full 
 | `keepCount` | Codex setting or `15` | How many newest unreferenced managed worktrees to retain before considering cleanup candidates. |
 | `allowSetupScript` | `false` | Whether a worktree's Codex environment setup script may run on creation. **This runs an arbitrary command outside the allowlist/exec policy**, and the script path is selectable from the source repo's local Git config, so an untrusted project could plant one. Leave off unless every reachable project is trusted. |
 
-When these are absent, Codex Free reads Codex Desktop's `[desktop]` worktree settings from `$CODEX_HOME/config.toml` (`git-worktree-root`, `worktree-upstream-refresh-mode`, `worktree-auto-cleanup-enabled`, `worktree-keep-count`). The location ultimately falls back to `$CODEX_HOME/worktrees` (normally `~/.codex/worktrees`).
+When these are absent, Codexify reads Codex Desktop's `[desktop]` worktree settings from `$CODEX_HOME/config.toml` (`git-worktree-root`, `worktree-upstream-refresh-mode`, `worktree-auto-cleanup-enabled`, `worktree-keep-count`). The location ultimately falls back to `$CODEX_HOME/worktrees` (normally `~/.codex/worktrees`).
 
 ## allowedCommands
 
@@ -267,7 +266,7 @@ Governs `remember`, `recall`, and the plan `update_plan` saves. See **[[Context 
 | Key | Default | Description |
 |-----|---------|-------------|
 | `enabled` | `true` | `false` turns persistence off entirely. |
-| `dir` | `~/.codex-free/projects/<name>-<hash>` | Where the state file lives — outside the repo. In multi-project mode an explicit `dir` becomes a base directory with a hashed child per project. |
+| `dir` | `~/.codexify/projects/<name>-<hash>` | Where the state file lives — outside the repo. In multi-project mode an explicit `dir` becomes a base directory with a hashed child per project. |
 | `maxBytes` | `16384` | Budget for all notes together. A note over it is rejected, not silently evicted. |
 
 ## skills
@@ -312,9 +311,9 @@ Top-level optional string. A shared secret that gates the connector at the **con
 
 A non-null value must be **exactly 64 lowercase hexadecimal characters** (a SHA-256-shaped 256-bit value); generate one with `python -c 'import secrets; print(secrets.token_hex(32))'`. When set, every tool except the gate tool is blocked and the project brief is withheld until a chat presents the token once. On the ChatGPT wire the gate is deliberately named **`setup`** and its parameter **`ref`** (not `authenticate`/`token`): ChatGPT's connector safety heuristic otherwise misreads a token-shaped call as secret exfiltration and refuses it. `ref` still carries the exact token verbatim — no digest, no weakening. After a successful call the grant is restored from stable ChatGPT conversation metadata across reconnects and restarts; generic MCP clients without ChatGPT metadata authorize per transport session. Rotating the token invalidates every previous grant.
 
-> **Upgrading from ≤ 1.7.0:** the previous `codex_free_chat_…` / 32–256-byte format is no longer valid and is rejected at startup. Regenerate a 64-hex token and re-issue the one-line `setup` instruction to your chats/Projects.
+> **Upgrading from ≤ 1.7.0:** the previous prefixed 32–256-byte authorization format is no longer valid and is rejected at startup. Regenerate a 64-hex token and re-issue the one-line `setup` instruction to your chats/Projects.
 
-The token is stored **in plaintext by design**, so keep the config private and out of version control — the default `~/.codex-free/codex.config.json` location already does. `quickstart` does **not** create or enable this feature; if the selected config already contains a valid token it preserves it, protects the file (`0600` on Unix), and prints the one-line ChatGPT instruction. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.
+The token is stored **in plaintext by design**, so keep the config private and out of version control — the default `~/.codexify/codexify.config.json` location already does. `quickstart` does **not** create or enable this feature; if the selected config already contains a valid token it preserves it, protects the file (`0600` on Unix), and prints the one-line ChatGPT instruction. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.
 
 ## openaiTunnel
 

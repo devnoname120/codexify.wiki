@@ -1,6 +1,6 @@
 # Tools Reference
 
-These are the tools Codex Free exposes to ChatGPT. **28 in default single-project mode, 30 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
+These are the tools Codexify exposes to ChatGPT. **28 in default single-project mode, 30 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
 
 Every project-scoped path resolves relative to the **active project root**: `--work-dir` in single-project mode, or the root the current ChatGPT conversation selected in multi-project mode.
 
@@ -60,7 +60,7 @@ Why these exist: Codex puts its brief in a system prompt, the OS/shell in an `<e
 | Tool | Description |
 |------|-------------|
 | `list_projects` | Search the read-only project catalogue before binding. Returns relative selectors, names, aliases, descriptions, trust metadata, and sanitized warnings. It **never** selects a project. |
-| `set_project_root` | Bind the current ChatGPT conversation to one project beneath the access root. `path` may be an existing directory, a `list_projects` selector, or a **GitHub URL** (HTTPS/SSH repo root, HTTPS `/tree/<branch>`, or HTTPS `/pull/<number>`) — Codex Free reuses an unambiguous local checkout or `git clone`s into `projectCloneDir`, fetching the exact ref into a detached worktree for branch/PR URLs. Re-selecting the same directory is idempotent; switching is rejected. |
+| `set_project_root` | Bind the current ChatGPT conversation to one project beneath the access root. `path` may be an existing directory, a `list_projects` selector, or a **GitHub URL** (HTTPS/SSH repo root, HTTPS `/tree/<branch>`, or HTTPS `/pull/<number>`) — Codexify reuses an unambiguous local checkout or `git clone`s into `projectCloneDir`, fetching the exact ref into a detached worktree for branch/PR URLs. Re-selecting the same directory is idempotent; switching is rejected. |
 
 See **[[Multi-Project Mode]]**.
 
@@ -75,7 +75,7 @@ See **[[Multi-Project Mode]]**.
 
 `exec_command` returns a `session_id` when a process keeps running; `write_stdin` resumes, feeds, or polls it. For ChatGPT calls carrying conversation metadata, the process belongs to that **hashed conversation identity**, so `write_stdin` can reach it even after ChatGPT replaces the connector transport between calls. Generic MCP clients keep transport-session ownership.
 
-Process handles are **in memory only** — they don't survive a Codex Free restart, and `exec.idleTimeoutMs` still reaps abandoned sessions. `clock_sleep` caps at 5 minutes (vs Codex's 12 hours) because a longer wait would outlive the HTTP request through the tunnel.
+Process handles are **in memory only** — they don't survive a Codexify restart, and `exec.idleTimeoutMs` still reaps abandoned sessions. `clock_sleep` caps at 5 minutes (vs Codex's 12 hours) because a longer wait would outlive the HTTP request through the tunnel.
 
 ## Which shell runs
 

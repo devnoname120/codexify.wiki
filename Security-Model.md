@@ -1,6 +1,6 @@
 # Security Model
 
-**Read this before pointing Codex Free at anything sensitive.** This page explains what a tool call can reach, what bounds it, and — importantly — what does *not* bound it.
+**Read this before pointing Codexify at anything sensitive.** This page explains what a tool call can reach, what bounds it, and — importantly — what does *not* bound it.
 
 ---
 
@@ -8,7 +8,7 @@
 
 > The command allowlist is a **guardrail against accidents, not a sandbox.** It catches a model reaching for `curl` or `rm -rf`. It does **not** contain a determined one.
 
-The defaults already include `node`, `python`, and `cargo`, each of which runs arbitrary code — `node -e "..."` can do anything the server process can. Shell redirection and explicit absolute/parent paths can reach outside the active project root even though each command starts with that root as its cwd. Multi-project selection isolates Codex Free's *structured tools and per-conversation state*; it is **not** an OS sandbox.
+The defaults already include `node`, `python`, and `cargo`, each of which runs arbitrary code — `node -e "..."` can do anything the server process can. Shell redirection and explicit absolute/parent paths can reach outside the active project root even though each command starts with that root as its cwd. Multi-project selection isolates Codexify's *structured tools and per-conversation state*; it is **not** an OS sandbox.
 
 ## Treat everything below as reachable
 
@@ -22,7 +22,7 @@ The defaults already include `node`, `python`, and `cargo`, each of which runs a
 
 The practical rules that follow from this:
 
-- **Don't point Codex Free at directories you don't trust the model with.**
+- **Don't point Codexify at directories you don't trust the model with.**
 - Set `exec.mode` and the command allowlists **tighter than the defaults** when the work directory is sensitive.
 - In multi-project mode, **treat the whole access-root subtree as sensitive** — it's all intentionally selectable.
 - For an external tunnel, require **tunnel-level access control**, not URL secrecy.
@@ -47,25 +47,25 @@ In **single-project mode only**, `AGENTS.md` discovery may read above `--work-di
 `export_host_file` (governed by `artifactEgress`, default on) is the reverse direction and is equally confined. It accepts only a relative regular-file path inside the active project, opens it through a capability-confined directory handle, and rejects absolute paths, traversal, symlink escapes, non-regular files, and growth past `maxFileBytes` (checked before and during the read). The result is an **immutable in-memory snapshot** behind a random 256-bit opaque capability URI — not a delayed path read — so replacing, truncating, deleting, or retargeting the source afterwards cannot change the served bytes. Capabilities are not added to `resources/list`, are shared only through the tool result, expire by `referenceTtlMs`, are evicted under `maxCachedBytes`/`maxReferences`, and disappear on restart; unknown/expired/evicted references return `resource_not_found`. Audit records only the number of resource links — never their URIs or filenames.
 
 ### Bounded state and reads outside the work dir
-`remember`/`update_plan` write `memory.json` under `~/.codex-free/projects/`; multi-project also writes a binding record under `~/.codex-free/conversation-projects/` (filename hashed from `openai/session`; raw value never stored). Skills may be read from `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or a Claude Code plugin — but `skills_read` is confined to a skill package that already exists; the `resource` path can't walk out into the rest of your home directory.
+`remember`/`update_plan` write `memory.json` under `~/.codexify/projects/`; multi-project also writes a binding record under `~/.codexify/conversation-projects/` (filename hashed from `openai/session`; raw value never stored). Skills may be read from `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or a Claude Code plugin — but `skills_read` is confined to a skill package that already exists; the `resource` path can't walk out into the rest of your home directory.
 
 ### Namespaced review state
-Review checkpoints are exactly two refs per conversation/project under `refs/codex-free/review/`, built through a temporary index, never modifying the real index/working tree. See **[[Review Checkpoints]]**.
+Review checkpoints are exactly two refs per conversation/project under `refs/codexify/review/`, built through a temporary index, never modifying the real index/working tree. See **[[Review Checkpoints]]**.
 
 ### Read-only Codex config discovery
 MCP import and the project catalogue read the user-level Codex `config.toml` without rewriting it. Native Codex trust does **not** override the access-root boundary.
 
 ### Optional per-conversation authorization
-When `conversationAuthToken` (exactly 64 lowercase hex characters) is configured, a single name-keyed gate refuses **every** tool except the gate itself until the conversation presents the matching token — checked before any tool body runs, so an unauthorized chat cannot reach the filesystem, commands, bridged servers, or the MCP catalogue. On the ChatGPT wire the gate is named `setup` and its parameter `ref` (not `authenticate`/`token`) purely to dodge ChatGPT's false-positive secret-leak refusal; `ref` still carries the exact token, compared in constant time — the token is never hashed into a digest before comparison and the naming does not weaken the gate. The grant is per **ChatGPT conversation** (or per MCP transport session for clients without ChatGPT metadata), persisted as a hashed record under `~/.codex-free/conversation-authorizations/` (raw token never stored) so it survives reconnects and restarts. This is an access gate over the connector, **not** an encryption boundary: the token lives in `codex.config.json` in plaintext, and it does not narrow what an authorized conversation can then reach. It composes with — does not replace — `--api-key` and tunnel-level access control.
+When `conversationAuthToken` (exactly 64 lowercase hex characters) is configured, a single name-keyed gate refuses **every** tool except the gate itself until the conversation presents the matching token — checked before any tool body runs, so an unauthorized chat cannot reach the filesystem, commands, bridged servers, or the MCP catalogue. On the ChatGPT wire the gate is named `setup` and its parameter `ref` (not `authenticate`/`token`) purely to dodge ChatGPT's false-positive secret-leak refusal; `ref` still carries the exact token, compared in constant time — the token is never hashed into a digest before comparison and the naming does not weaken the gate. The grant is per **ChatGPT conversation** (or per MCP transport session for clients without ChatGPT metadata), persisted as a hashed record under `~/.codexify/conversation-authorizations/` (raw token never stored) so it survives reconnects and restarts. This is an access gate over the connector, **not** an encryption boundary: the token lives in `codexify.config.json` in plaintext, and it does not narrow what an authorized conversation can then reach. It composes with — does not replace — `--api-key` and tunnel-level access control.
 
 ---
 
 ## Native tunnel security properties
 
-- **Outbound-only.** Codex Free binds its MCP listener to loopback and supervises OpenAI's official runtime-only tunnel client. Startup fails unless the runtime reports `/readyz` and completes a control-plane poll. Failure of either process stops the other.
+- **Outbound-only.** Codexify binds its MCP listener to loopback and supervises OpenAI's official runtime-only tunnel client. Startup fails unless the runtime reports `/readyz` and completes a control-plane poll. Failure of either process stops the other.
 - **Authenticated loopback hop.** Native mode generates a random per-process bearer token and configures the tunnel runtime to send it on MCP requests and discovery probes. The token is never printed, written to config, or inherited by model-launched commands or bridged children.
-- **Verified installation.** The managed client is pinned to a specific official release and per-platform SHA-256 embedded in Codex Free, extracted by exact filename under size limits, installed atomically with private permissions, and hash-checked against its manifest on later starts. Set `clientPath` to opt out of managed installation while keeping compatibility checks.
-- **Secrets are references, not values.** `openaiTunnel.apiKeyRef` accepts only `env:NAME` or `file:/path`; literal keys are rejected. Codex Free resolves the value and exposes it to the tunnel child under a synthetic env name, giving the child a clean allowlisted environment; it removes the original variable from model-launched commands and bridged children. On Unix, a referenced key file must not be group/other-readable. **Use a restricted runtime key (Tunnels Read + Use), not an admin key.**
+- **Verified installation.** The managed client is pinned to a specific official release and per-platform SHA-256 embedded in Codexify, extracted by exact filename under size limits, installed atomically with private permissions, and hash-checked against its manifest on later starts. Set `clientPath` to opt out of managed installation while keeping compatibility checks.
+- **Secrets are references, not values.** `openaiTunnel.apiKeyRef` accepts only `env:NAME` or `file:/path`; literal keys are rejected. Codexify resolves the value and exposes it to the tunnel child under a synthetic env name, giving the child a clean allowlisted environment; it removes the original variable from model-launched commands and bridged children. On Unix, a referenced key file must not be group/other-readable. **Use a restricted runtime key (Tunnels Read + Use), not an admin key.**
 - **Forced hardening.** Native mode ignores `allowedHosts`, forces accepted authorities to `127.0.0.1`/`localhost`/`::1`, binds only loopback, and disables permissive CORS. It **cannot** be combined with `--api-key`.
 
 > These measures prevent accidental inheritance and public exposure. They do **not** create a secret boundary against hostile code running as the same OS user, which can potentially inspect same-user processes or read an accessible key file.

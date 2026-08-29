@@ -25,23 +25,23 @@ The **model-visible** result is a concise text summary with aggregate counts, ch
 
 ## What it does — and doesn't — touch
 
-Snapshots use Git objects but **do not touch the real index or working tree**. Codex Free builds a private temporary index containing only the logical project root, then carries the same literal pathspec through every comparison. If the selected project is `packages/app` inside a monorepo, sibling changes under `packages/other` cannot enter its checkpoint or diff. Paths returned to the model and UI are relative to the *selected project*, not the repository root.
+Snapshots use Git objects but **do not touch the real index or working tree**. Codexify builds a private temporary index containing only the logical project root, then carries the same literal pathspec through every comparison. If the selected project is `packages/app` inside a monorepo, sibling changes under `packages/other` cannot enter its checkpoint or diff. Paths returned to the model and UI are relative to the *selected project*, not the repository root.
 
 ## Where checkpoints are stored
 
 With ChatGPT's stable conversation identifier, each conversation/project scope stores exactly two namespaced refs:
 
 ```text
-refs/codex-free/review/<project-hash>/<conversation-hash>/project-open
-refs/codex-free/review/<project-hash>/<conversation-hash>/last-review
+refs/codexify/review/<project-hash>/<conversation-hash>/project-open
+refs/codexify/review/<project-hash>/<conversation-hash>/last-review
 ```
 
-The raw conversation identifier is never written. The refs survive MCP reconnects and Codex Free restarts. Generic MCP clients get transport-local **in-memory** checkpoints instead. Each conversation/project pair keeps only its current two snapshots; superseded synthetic commits are ordinary Git-GC candidates.
+The raw conversation identifier is never written. The refs survive MCP reconnects and Codexify restarts. Generic MCP clients get transport-local **in-memory** checkpoints instead. Each conversation/project pair keeps only its current two snapshots; superseded synthetic commits are ordinary Git-GC candidates.
 
 To inspect or remove old refs manually:
 
 ```bash
-git for-each-ref refs/codex-free/review/
+git for-each-ref refs/codexify/review/
 git update-ref -d <ref>
 ```
 
@@ -53,7 +53,7 @@ Mutating tool calls and `show_changes` are serialized for the same owner/project
 
 ## The review card
 
-Codex Free advertises the standard MCP Apps extension and serves a self-contained resource at `ui://codex-free/review/v2/mcp-app.html` (the prior unversioned URI stays readable so historical cards still remount). Compatible ChatGPT developer connectors render `show_changes` as a file/statistic/patch card from the component-only result metadata — no separate web service or public app publication needed. Clients that ignore MCP Apps metadata receive only the concise ordinary text result. The card is compact (single-line file list, collapsed per-file diffs, a reveal control for larger change sets), and its overall/ per-file/ larger-file-list disclosure state persists across ChatGPT widget remounts through private widget state. The card updates at the `show_changes` tool-call boundary; it is **not** a continuous filesystem watcher.
+Codexify advertises the standard MCP Apps extension and serves a self-contained resource at `ui://codexify/review/v2/mcp-app.html` (the prior unversioned URI stays readable so historical cards still remount). Compatible ChatGPT developer connectors render `show_changes` as a file/statistic/patch card from the component-only result metadata — no separate web service or public app publication needed. Clients that ignore MCP Apps metadata receive only the concise ordinary text result. The card is compact (single-line file list, collapsed per-file diffs, a reveal control for larger change sets), and its overall/ per-file/ larger-file-list disclosure state persists across ChatGPT widget remounts through private widget state. The card updates at the `show_changes` tool-call boundary; it is **not** a continuous filesystem watcher.
 
 ---
 

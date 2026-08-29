@@ -6,7 +6,7 @@ Two ways to teach ChatGPT how *your* project works. **`AGENTS.md`** says what's 
 
 ## AGENTS.md
 
-A project's `AGENTS.md` is how it tells an agent its own conventions — which test command to run, which files not to touch, how commits should look. Codex reads it before the first turn; so does Codex Free, using the same algorithm as Codex.
+A project's `AGENTS.md` is how it tells an agent its own conventions — which test command to run, which files not to touch, how commits should look. Codex reads it before the first turn; so does Codexify, using the same algorithm as Codex.
 
 ### Discovery
 
@@ -30,7 +30,7 @@ The `projectDoc` block (`maxBytes`, `fallbackFilenames`, `rootMarkers`) — see 
 
 ## Skills
 
-`AGENTS.md` says what's true always. A **skill** says how to do one recurring task well — cut a release, review a PR the way this team does, debug the flaky suite — and is only read when that task comes up. Codex Free ports the format and discovery from Codex.
+`AGENTS.md` says what's true always. A **skill** says how to do one recurring task well — cut a release, review a PR the way this team does, debug the flaky suite — and is only read when that task comes up. Codexify ports the format and discovery from Codex.
 
 ### The format
 

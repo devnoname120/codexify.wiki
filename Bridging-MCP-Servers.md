@@ -1,6 +1,6 @@
 # Bridging Other MCP Servers
 
-Codex Free can act as an **MCP aggregator**: it connects to other MCP servers (local stdio or remote Streamable HTTP), discovers their tools at startup, and re-exposes them through its own `/mcp` endpoint — so the ChatGPT-side agent can call them too.
+Codexify can act as an **MCP aggregator**: it connects to other MCP servers (local stdio or remote Streamable HTTP), discovers their tools at startup, and re-exposes them through its own `/mcp` endpoint — so the ChatGPT-side agent can call them too.
 
 Each server is re-exposed through one of three **exposure modes**, and calls are always forwarded **verbatim** — text, images, structured content, and error flags all pass through:
 
@@ -16,12 +16,12 @@ Set `mode` per server to override its default. So an explicit entry stays `direc
 
 ## Automatic discovery from Codex
 
-Codex Free reads `$CODEX_HOME/config.toml` (or `~/.codex/config.toml`) — **read-only, never rewritten** — and imports user-configured MCP servers without requiring a `codex` executable.
+Codexify reads `$CODEX_HOME/config.toml` (or `~/.codex/config.toml`) — **read-only, never rewritten** — and imports user-configured MCP servers without requiring a `codex` executable.
 
 For each `[mcp_servers.<name>]` entry it preserves the fields it can:
 
 - `command`, `args`, `env`, `cwd` for local stdio launch;
-- local `env_vars`, resolved from Codex Free's process environment;
+- local `env_vars`, resolved from Codexify's process environment;
 - `url` for Streamable HTTP;
 - `bearer_token_env_var`, `http_headers`, `env_http_headers` for HTTP auth and headers;
 - `startup_timeout_sec` (or legacy `startup_timeout_ms`) and `tool_timeout_sec`;
@@ -61,7 +61,7 @@ A **remote (Streamable HTTP)** entry — keep secrets in env vars, not the JSON:
     "remote-docs": {
       "url": "https://mcp.example.com/mcp",
       "bearerTokenEnvVar": "REMOTE_MCP_TOKEN",
-      "httpHeaders": { "X-Client": "codex-free" },
+      "httpHeaders": { "X-Client": "codexify" },
       "envHttpHeaders": { "X-Tenant": "REMOTE_MCP_TENANT" },
       "startupTimeoutSec": 20,
       "toolTimeoutSec": 60
@@ -124,7 +124,7 @@ Some clients (ChatGPT among them) won't reliably surface a large bridged tool se
 { "mcpServers": { "remote-exec": { "mode": "gateway" } } }
 ```
 
-It registers one tool named `remote_exec` taking `{ "function": "<name>", "arguments": { ... } }`, and auto-generates a skill (`skills_read name="remote-exec"`) documenting every function and its schema. So an 84-tool server shows up as **1 tool + 1 skill** instead of 84. `disabled`, `type`, `tools`, and `disabledTools` still apply. When the server was imported from Codex, the overlay alone is enough; include `command` and launch fields when it exists only in `codex.config.json`.
+It registers one tool named `remote_exec` taking `{ "function": "<name>", "arguments": { ... } }`, and auto-generates a skill (`skills_read name="remote-exec"`) documenting every function and its schema. So an 84-tool server shows up as **1 tool + 1 skill** instead of 84. `disabled`, `type`, `tools`, and `disabledTools` still apply. When the server was imported from Codex, the overlay alone is enough; include `command` and launch fields when it exists only in `codexify.config.json`.
 
 ## Catalog mode
 
@@ -141,7 +141,7 @@ However many catalog-mode servers you bridge, they collectively add just **four*
 - `mcp_get_tool` — fetch one tool's full definition (description + input schema) by id.
 - `mcp_call_tool` — invoke a tool by its `source`/`tool` id with `arguments`; the call is forwarded verbatim to the upstream server.
 
-The full tool definitions live **only** in Codex Free's process — the model sees them one lookup at a time. `disabled`, `type`, `tools`, and `disabledTools` still apply first, so a filtered-out tool never enters the index and can't be searched or called. `mcp_call_tool` resolves the model-supplied ids to a **stored** upstream tool name (never one reconstructed from model input) and fails closed on any unknown id. Only the server name, provenance, transport *category* (`stdio`/`streamable-http`), the upstream's self-reported implementation info, and per-tool definitions are ever exposed — never `url`, `command`, `env`, or auth headers. See **[[Security Model]]**.
+The full tool definitions live **only** in Codexify's process — the model sees them one lookup at a time. `disabled`, `type`, `tools`, and `disabledTools` still apply first, so a filtered-out tool never enters the index and can't be searched or called. `mcp_call_tool` resolves the model-supplied ids to a **stored** upstream tool name (never one reconstructed from model input) and fails closed on any unknown id. Only the server name, provenance, transport *category* (`stdio`/`streamable-http`), the upstream's self-reported implementation info, and per-tool definitions are ever exposed — never `url`, `command`, `env`, or auth headers. See **[[Security Model]]**.
 
 ---
 

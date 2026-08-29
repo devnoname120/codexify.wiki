@@ -1,17 +1,17 @@
 # CLI Reference
 
-Everything Codex Free accepts on the command line. There are two commands — `quickstart` and `projects list` — plus the default (no subcommand) **server mode**, which is what you run day to day.
+Everything Codexify accepts on the command line. There are two commands — `quickstart` and `projects list` — plus the default (no subcommand) **server mode**, which is what you run day to day.
 
-> **Precedence:** CLI flags always override values from `codex.config.json`. A missing config file is tolerated; built-in defaults are used and the startup banner says so.
+> **Precedence:** CLI flags always override values from `codexify.config.json`. A missing config file is tolerated; built-in defaults are used and the startup banner says so.
 
 ---
 
-## `codex-free` (server mode)
+## `codexify` (server mode)
 
 Running with no subcommand starts the MCP bridge server. This is the mode ChatGPT connects to.
 
 ```bash
-codex-free --work-dir /path/to/your/project
+codexify --work-dir /path/to/your/project
 ```
 
 ### Server flags
@@ -24,7 +24,7 @@ codex-free --work-dir /path/to/your/project
 | `--worktree-root <DIR>` | No | Codex worktree location | Parent directory for managed conversation worktrees. |
 | `--port <PORT>` | No | `3000` | Server port (legacy/external mode). Native tunnel mode binds loopback regardless. |
 | `--api-key <KEY>` | No | — | Require `Authorization: Bearer <key>` on all requests except `/health`. **Cannot** be combined with native tunnel mode (which owns its own token). |
-| `--config <PATH>` | No | `CODEX_FREE_CONFIG`, then `~/.codex-free/codex.config.json`, then legacy `./codex.config.json` | Explicit config file path (highest priority). Relative paths resolve from the startup directory; tolerated if missing. See **config discovery** below. |
+| `--config <PATH>` | No | `CODEXIFY_CONFIG`, then `~/.codexify/codexify.config.json` | Explicit config file path (highest priority). Relative paths resolve from the startup directory; tolerated if missing. See **config discovery** below. |
 | `--codex-cli` | No | Auto when available | *Require* successful Codex CLI-backed MCP discovery. Without it, a discovery failure is only a warning and direct `config.toml` parsing remains the fallback. |
 | `-v`, `--verbose` | No | Info logs | Enable debug diagnostics; repeat (`-vv`) for trace. `--log-tool-calls` is an alias. See **[[Audit Logging]]**. |
 | `--audit <FILE>` | No | Disabled | Append privacy-preserving tool-activity events to a JSONL file. `--audit-log` is an alias. |
@@ -42,20 +42,20 @@ codex-free --work-dir /path/to/your/project
 ### Common invocations
 
 ```bash
-# Simplest: single project, native tunnel configured in codex.config.json
-codex-free --work-dir ~/code/myapp
+# Simplest: single project, native tunnel configured in codexify.config.json
+codexify --work-dir ~/code/myapp
 
 # Many projects from one server
-codex-free --work-dir ~/code --multi-project
+codexify --work-dir ~/code --multi-project
 
 # Verbose diagnostics while debugging a connector
-codex-free -v --work-dir ~/code/myapp
+codexify -v --work-dir ~/code/myapp
 
 # With an audit trail (safe subset by default)
-codex-free --work-dir ~/code/myapp --audit ~/.codex-free/audit/tools.jsonl
+codexify --work-dir ~/code/myapp --audit ~/.codexify/audit/tools.jsonl
 
 # Native tunnel entirely from flags (no config file)
-codex-free --work-dir ~/code/myapp \
+codexify --work-dir ~/code/myapp \
   --openai-tunnel-id tunnel_0123... \
   --openai-tunnel-api-key-ref env:CONTROL_PLANE_API_KEY
 ```
@@ -64,41 +64,41 @@ codex-free --work-dir ~/code/myapp \
 
 The default tracing level is `info`.
 
-- `-v` → `codex_free=debug,rmcp=warn`: adds tool-start events, hashed conversation/project context, argument *field names*, duration, and output accounting — without dumping protocol traffic.
-- `-vv` → `codex_free=trace`, `rmcp` stays at `warn`: adds a fully redacted argument-shape summary.
+- `-v` → `codexify=debug,rmcp=warn`: adds tool-start events, hashed conversation/project context, argument *field names*, duration, and output accounting — without dumping protocol traffic.
+- `-vv` → `codexify=trace`, `rmcp` stays at `warn`: adds a fully redacted argument-shape summary.
 - An explicit `RUST_LOG` env var overrides `-v`/`-vv` when you need protocol-level detail:
 
   ```bash
-  RUST_LOG=codex_free=trace,rmcp=warn codex-free --work-dir ~/code/myapp
+  RUST_LOG=codexify=trace,rmcp=warn codexify --work-dir ~/code/myapp
   ```
 
 ---
 
-## `codex-free quickstart`
+## `codexify quickstart`
 
 Interactive setup wizard. Configures project scope, native OpenAI tunnel credentials, the JSON config, and the ChatGPT developer-mode connector — and can start the server when done. See **[[Quick Start]]**.
 
 | Flag | Default | What it does |
 |------|---------|--------------|
-| `--config <PATH>` | `CODEX_FREE_CONFIG`, then `~/.codex-free/codex.config.json` | Which config file the wizard writes. By default it writes the user-level config (creating `~/.codex-free/` if needed); pass `--config` or set `CODEX_FREE_CONFIG` to write elsewhere. |
+| `--config <PATH>` | `CODEXIFY_CONFIG`, then `~/.codexify/codexify.config.json` | Which config file the wizard writes. By default it writes the user-level config (creating `~/.codexify/` if needed); pass `--config` or set `CODEXIFY_CONFIG` to write elsewhere. |
 | `--work-dir <DIR>` | — | Initial value for the project-directory prompt. |
 
 ```bash
-codex-free quickstart
-codex-free quickstart --config ~/servers/codex.config.json --work-dir ~/code/myapp
+codexify quickstart
+codexify quickstart --config ~/servers/codexify.config.json --work-dir ~/code/myapp
 ```
 
 ---
 
-## `codex-free projects list`
+## `codexify projects list`
 
 A **local diagnostic** for the project catalogue used in multi-project mode. It does **not** start the HTTP server, the tunnel, or any bridged MCP children — it just prints what would be selectable.
 
 ```bash
-codex-free projects list --work-dir /path/to/projects
-codex-free projects list --work-dir /path/to/projects --query "codex free"
-codex-free projects list --work-dir /path/to/projects --json
-codex-free projects list --work-dir /path/to/projects --show-skipped
+codexify projects list --work-dir /path/to/projects
+codexify projects list --work-dir /path/to/projects --query "codexify"
+codexify projects list --work-dir /path/to/projects --json
+codexify projects list --work-dir /path/to/projects --show-skipped
 ```
 
 | Flag | Default | What it does |
@@ -115,6 +115,6 @@ codex-free projects list --work-dir /path/to/projects --show-skipped
 
 ## See also
 
-- **[[Configuration]]** — the `codex.config.json` equivalents of these flags, and everything that has no flag.
+- **[[Configuration]]** — the `codexify.config.json` equivalents of these flags, and everything that has no flag.
 - **[[Security Model]]** — what `--work-dir`, `--api-key`, and the allowlists actually bound.
 - **[[Connecting to ChatGPT]]** — the `--openai-tunnel-*` flags in context.

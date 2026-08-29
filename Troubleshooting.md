@@ -8,7 +8,7 @@ Common problems and where to look. When in doubt, **read the startup banner** �
 
 - **Is the server still running?** The process must stay up for connector discovery *and* every tool call. If you started it from the wizard's "start now" step, keep that terminal open.
 - **Native tunnel:** does the banner say **ready**? It reports ready only after `/readyz` passes and a control-plane poll succeeds. If not, check the runtime key and tunnel ID.
-- **Right tunnel ID?** In ChatGPT the connector must select the *same* tunnel ID Codex Free reports. Set **Connection type: Tunnel** and **Authentication: None** (native mode).
+- **Right tunnel ID?** In ChatGPT the connector must select the *same* tunnel ID Codexify reports. Set **Connection type: Tunnel** and **Authentication: None** (native mode).
 - **External mode:** is your proxy up and pointing at port `3000`, with the connector URL ending in `/mcp`?
 
 ## Tools are missing or the model won't use them
@@ -53,8 +53,8 @@ The shell is picked by name from `$SHELL` (not the host platform). Starting from
 
 ## A new chat "forgot" everything
 
-- **Task state persists** in `~/.codex-free/projects/<name>-<hash>/memory.json` — a new chat picks it up via `instructions`, or one `recall`. If `memory.enabled` is `false`, nothing is saved.
-- **Multi-project bindings** live in `~/.codex-free/conversation-projects/`. A conversation can't switch projects — start a new chat. A stale/missing project fails closed. Delete the binding file to clear it.
+- **Task state persists** in `~/.codexify/projects/<name>-<hash>/memory.json` — a new chat picks it up via `instructions`, or one `recall`. If `memory.enabled` is `false`, nothing is saved.
+- **Multi-project bindings** live in `~/.codexify/conversation-projects/`. A conversation can't switch projects — start a new chat. A stale/missing project fails closed. Delete the binding file to clear it.
 
 ## Two chats are colliding on the same repo
 
@@ -65,9 +65,9 @@ That's what **worktrees** are for. In multi-project mode with `mode: auto`, the 
 Turn up logging:
 
 ```bash
-codex-free -v --work-dir /path/to/project        # debug
-codex-free -vv --work-dir /path/to/project       # trace
-RUST_LOG=codex_free=trace,rmcp=warn codex-free --work-dir /path/to/project   # protocol level
+codexify -v --work-dir /path/to/project        # debug
+codexify -vv --work-dir /path/to/project       # trace
+RUST_LOG=codexify=trace,rmcp=warn codexify --work-dir /path/to/project   # protocol level
 ```
 
 And consider an **[[Audit Logging|audit log]]** to see the exact sequence of tool calls (shapes and timings, no payloads).
@@ -77,4 +77,4 @@ And consider an **[[Audit Logging|audit log]]** to see the exact sequence of too
 ## Still stuck?
 
 - **[[FAQ]]** for conceptual questions.
-- [Open an issue](https://github.com/hypnguyen1209/codex-free/issues) with your startup banner (redact secrets) and what you expected.
+- [Open an issue](https://github.com/devnoname120/codexify/issues) with your startup banner (redact secrets) and what you expected.
