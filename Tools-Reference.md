@@ -18,7 +18,7 @@ Cheaper and safer than shelling out for the same job, and identical on Windows a
 | `export_host_file` | Snapshot one project-relative file and return a short-lived, opaque MCP `resource_link` ChatGPT can download — no local path or base64 text. Immutable bytes behind a 256-bit capability, bounded by `artifactEgress`. *(Removed when `artifactEgress.enabled` is `false`.)* |
 | `run_command` | Execute a command in the work directory (allowlist-restricted by `allowedCommands`). |
 | `git_status` | Show git status, parsed into changed files with status codes. |
-| `show_changes` | Compare the working tree with the project-open or last-review checkpoint, optionally advancing the baseline. The model-visible result is concise text; the full file records and bounded patch ride in component-only result `_meta` for the interactive review card, not model context. See **[[Review Checkpoints]]**. |
+| `show_diff` | Present the working-tree diff from the project-open or last-diff checkpoint and, by default, record the emitted snapshot as the next incremental baseline. The model-visible result is concise text; compatible hosts receive the bounded complete diff payload in component-only result `_meta` for an interactive diff card, not model context. See **[[Diff Checkpoints]]**. |
 | `git_push` | Push commits to a remote. |
 | `git_commit` | Create a commit, optionally staging all tracked changes. |
 | `git_log` | Show recent commit history. |
@@ -91,7 +91,7 @@ The default comes from `$SHELL` on every platform — so starting the server fro
 
 ## Structured output
 
-Every tool that advertises an `outputSchema` also returns matching `structuredContent`. `exec_command`/`write_stdin` return Codex's unified-exec object; `import_host_file` returns destination + byte count + SHA-256 receipt; `export_host_file` returns its immutable-snapshot receipt plus a standard MCP `resource_link`; `clock_curr_time` returns `{ current_time }`; `get_environment` returns the environment object; `get_project_doc` returns `{ files, content }`; `skills_list` returns `{ skills, content }`. The rest return `{ content: <text> }`. `show_changes` is the deliberate exception: it advertises **no** output schema, keeping its review payload in component-only result `_meta` rather than model-visible `structuredContent`.
+Every tool that advertises an `outputSchema` also returns matching `structuredContent`. `exec_command`/`write_stdin` return Codex's unified-exec object; `import_host_file` returns destination + byte count + SHA-256 receipt; `export_host_file` returns its immutable-snapshot receipt plus a standard MCP `resource_link`; `clock_curr_time` returns `{ current_time }`; `get_environment` returns the environment object; `get_project_doc` returns `{ files, content }`; `skills_list` returns `{ skills, content }`. The rest return `{ content: <text> }`. `show_diff` is the deliberate exception: it advertises **no** output schema, keeping its diff payload in component-only result `_meta` rather than model-visible `structuredContent`.
 
 ---
 

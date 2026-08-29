@@ -24,7 +24,7 @@ This wiki is for **people who run the server** — no Rust knowledge required. I
 
 - **[[Multi-Project Mode]]** — serve many repositories from one running server.
 - **[[Worktree Isolation]]** — let two chats edit the same repo without colliding.
-- **[[Review Checkpoints]]** — show ChatGPT only what changed since the last review.
+- **[[Diff Checkpoints]]** — show ChatGPT the full task diff or only what changed since the last diff.
 - **[[Context and Memory]]** — keep a plan and notes across chats and restarts.
 - **[[AGENTS and Skills]]** — teach ChatGPT your project's conventions and recurring tasks.
 - **[[Bridging MCP Servers]]** — re-expose your other MCP servers through this one.

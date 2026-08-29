@@ -64,7 +64,7 @@ The native table is read **live** on every `list_projects` call, so newly truste
 
 - **Worktrees.** With the default worktree mode, the first conversation selecting a Git project uses the source checkout directly; a second conversation gets a detached managed worktree so concurrent chats never edit the same tree. See **[[Worktree Isolation]]**.
 - **Saved state.** With an explicit `memory.dir`, each selected project gets its own hashed child directory. Conversation bindings stay enabled even when `memory.enabled` is `false`. See **[[Context and Memory]]**.
-- **Review checkpoints.** Namespaced per conversation/project pair. See **[[Review Checkpoints]]**.
+- **Diff checkpoints.** Namespaced per conversation/project pair. See **[[Diff Checkpoints]]**.
 
 ## Managing bindings
 

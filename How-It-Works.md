@@ -58,11 +58,11 @@ Because `instructions` is rebuilt per session, editing `AGENTS.md` or adding a s
 
 For each tool call, the server:
 
-1. **Identifies the owner.** For ChatGPT calls carrying `_meta["openai/session"]`, work is scoped to that **hashed conversation identity** — so bindings, memory, review checkpoints, and `exec_command` sessions survive the connector swapping transports mid-chat. Clients without that metadata fall back to a per-transport-session scope.
+1. **Identifies the owner.** For ChatGPT calls carrying `_meta["openai/session"]`, work is scoped to that **hashed conversation identity** — so bindings, memory, diff checkpoints, and `exec_command` sessions survive the connector swapping transports mid-chat. Clients without that metadata fall back to a per-transport-session scope.
 2. **Resolves the active project root.** `--work-dir` in single-project mode; the conversation's selected root in multi-project mode. Until a root is bound in multi-project mode, project-scoped tools are unavailable and say why.
 3. **Guards the path.** Every filesystem tool resolves paths through a guard that rejects anything outside the active project root — after canonicalization, so `..` and symlinks can't escape.
 4. **Enforces policy.** `run_command` checks `allowedCommands`; `exec_command` checks that plus `exec.extraAllowedCommands`, at *every* command position in the string. Output is bounded per the `output` block.
-5. **Snapshots for review** (first project-scoped call). Captures the checkout as the agent first sees it, before any write — the `project-open` baseline. See **[[Review Checkpoints]]**.
+5. **Initializes diff state** (first project-scoped call). Captures the checkout as the agent first sees it, before any write — the immutable `project-open` baseline. See **[[Diff Checkpoints]]**.
 6. **Runs the tool**, bounds the result, and appends a truncation notice when it hit a cap.
 7. **Records an audit event** if `--audit` is set — hashes, timings, sizes, redacted argument shape. See **[[Audit Logging]]**.
 
@@ -107,7 +107,7 @@ Native and multi-project compose — you can run `--multi-project` behind the na
 3. In ChatGPT (Developer mode), you enable the connector for that tunnel and open a chat: *"Call get_agent_brief and follow it for the rest of this chat. Task: fix the failing test in auth.rs."*
 4. ChatGPT calls `get_agent_brief`, receives the environment + `AGENTS.md` + any saved plan, and starts working the way Codex would.
 5. It calls `grep`, `read_file`, `apply_patch`, `exec_command` — all pinned to `~/code/myapp`, all bounded, all optionally audited.
-6. It calls `show_changes` to show you exactly what it touched, and `git_commit` / `git_push` when you approve.
+6. It calls `show_diff` to show you exactly what it touched, and `git_commit` / `git_push` when you approve.
 7. You close the chat. The plan and notes persist. A new chat tomorrow picks them up with one `recall`.
 
 ---
@@ -116,5 +116,5 @@ Native and multi-project compose — you can run `--multi-project` behind the na
 
 - **[[Tools Reference]]** — the tools invoked in step 3.
 - **[[Security Model]]** — the boundary enforced in step 3.
-- **[[Review Checkpoints]]** — the snapshot from step 5.
+- **[[Diff Checkpoints]]** — the snapshot from step 5.
 - **[[Context and Memory]]** — the persistence from step 5.

@@ -49,8 +49,8 @@ In **single-project mode only**, `AGENTS.md` discovery may read above `--work-di
 ### Bounded state and reads outside the work dir
 `remember`/`update_plan` write `memory.json` under `~/.codexify/projects/`; multi-project also writes a binding record under `~/.codexify/conversation-projects/` (filename hashed from `openai/session`; raw value never stored). Skills may be read from `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or a Claude Code plugin — but `skills_read` is confined to a skill package that already exists; the `resource` path can't walk out into the rest of your home directory.
 
-### Namespaced review state
-Review checkpoints are exactly two refs per conversation/project under `refs/codexify/review/`, built through a temporary index, never modifying the real index/working tree. See **[[Review Checkpoints]]**.
+### Namespaced diff state
+Diff checkpoints are exactly two refs per conversation/project under `refs/codexify/diff/`, built through a temporary index, never modifying the real index/working tree. Existing `refs/codexify/review/` checkpoints from the older surface are migrated lazily into the diff namespace. See **[[Diff Checkpoints]]**.
 
 ### Read-only Codex config discovery
 MCP import and the project catalogue read the user-level Codex `config.toml` without rewriting it. Native Codex trust does **not** override the access-root boundary.

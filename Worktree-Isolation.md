@@ -80,4 +80,4 @@ CLI equivalents: `--worktree-mode`, `--worktree-root`. Full table in **[[Configu
 ## See also
 
 - **[[Multi-Project Mode]]** — where worktrees come into play.
-- **[[Review Checkpoints]]** — checkpoints operate on the active checkout, worktree or not.
+- **[[Diff Checkpoints]]** — checkpoints operate on the active checkout, worktree or not.

@@ -15,7 +15,7 @@ Relative paths from `--config` or `CODEXIFY_CONFIG` resolve against the process'
 
 This page is the full reference. Jump to a block:
 
-[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [review](#review) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
+[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
 
 ---
 
@@ -67,7 +67,7 @@ This page is the full reference. Jump to a block:
     "maxEntries": 500,
     "maxTreeNodes": 1000
   },
-  "review": {
+  "diff": {
     "maxPatchBytes": 4194304
   },
   "audit": {
@@ -214,13 +214,13 @@ Bounds what a single tool call may return, so no one call floods ChatGPT's conte
 | `maxEntries` | `500` | Results per `glob` or `list_directory` call. |
 | `maxTreeNodes` | `1000` | Nodes in one `tree` walk, counted across the whole tree. |
 
-## review
+## diff
 
-Bounds presentation of `show_changes` without changing checkpoint semantics. See **[[Review Checkpoints]]**.
+Bounds presentation of `show_diff` without changing checkpoint semantics. The former `review` key remains accepted as a compatibility alias. See **[[Diff Checkpoints]]**.
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `maxPatchBytes` | `4194304` | Largest complete patch attached to the `show_changes` review widget's component-only result `_meta` (the model-visible result stays concise text, never the patch). The 4 MiB default is regression-tested with 10,000 changed code lines; a larger patch is omitted (not cut mid-hunk), while metadata and stats remain. `0` disables patch bodies. |
+| `maxPatchBytes` | `4194304` | Largest complete patch attached to the `show_diff` widget's component-only result `_meta` (the model-visible result stays concise text, never the patch). The 4 MiB default is regression-tested with 10,000 changed code lines; a larger patch is omitted (not cut mid-hunk), while metadata and stats remain. `0` disables patch bodies. |
 
 ## audit
 

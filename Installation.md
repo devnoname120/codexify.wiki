@@ -5,7 +5,7 @@ You can install Codexify from a prebuilt binary (fastest) or build it from sourc
 ## Prerequisites
 
 - **An OpenAI/ChatGPT account with Developer mode** for the connector (a ChatGPT Plus/Pro subscription is what makes the connector usable).
-- **Git** on your `PATH` if you want the git tools and review checkpoints to work (recommended).
+- **Git** on your `PATH` if you want the git tools and diff checkpoints to work (recommended).
 - For the **native OpenAI tunnel** (recommended connection mode), you'll create a tunnel ID and a restricted runtime API key later — see **[[Connecting to ChatGPT]]**.
 - To build from source only: a recent **Rust toolchain** (edition 2024).
 

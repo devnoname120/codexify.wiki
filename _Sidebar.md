@@ -14,7 +14,7 @@
 **How it works**
 - [[How It Works]]
 - [[Context and Memory]]
-- [[Review Checkpoints]]
+- [[Diff Checkpoints]]
 - [[AGENTS and Skills]]
 
 **Multi-project**
