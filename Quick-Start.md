@@ -1,6 +1,20 @@
 # Quick Start
 
-Two ways to get running: the **guided wizard** (best for a first install) or a **manual start**.
+For a normal installation, install the release first and then run the guided wizard. Manual foreground startup remains available when you do not want the background service.
+
+Linux and macOS:
+
+```bash
+curl -qfsSL https://codexify.dev/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://codexify.dev/install.ps1 | iex"
+```
+
+Restart the terminal after installation so `~/.codexify/bin` is on `PATH`.
 
 ---
 
@@ -22,7 +36,7 @@ The wizard walks you through everything:
 2. **Creating an OpenAI Secure MCP Tunnel** — it prints the exact OpenAI Platform link.
 3. **Entering the tunnel ID and a restricted runtime API key.** The key is typed without terminal echo and stored in a dedicated per-tunnel file under `~/.codexify/openai-tunnel/credentials/`. On Unix, that directory and file are locked to your user. Your config receives only a `file:` *reference* — never the key itself — and any unrelated settings already in that file are preserved. By default the wizard writes the **user-level** config at `~/.codexify/codexify.config.json` (honoring `CODEXIFY_CONFIG` if set); pass `--config` to write elsewhere.
 4. **Creating the matching ChatGPT developer-mode connector** — it prints the ChatGPT link and the exact values to enter.
-5. Optionally **starting the server immediately** so ChatGPT can scan the live connector. Keep that process running while you use the connector.
+5. **Starting or restarting Codexify.** If the release installer registered the background service, quickstart updates its config and restarts it automatically. Otherwise the wizard can start Codexify in the current terminal; keep that foreground process running while using the connector.
 
 Useful flags:
 
@@ -47,10 +61,11 @@ If you'd rather not use the wizard:
 
 1. Create a tunnel ID in [OpenAI Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels).
 2. Create a restricted [runtime API key](https://platform.openai.com/settings/organization/api-keys) whose principal has Tunnels **Read** + **Use** for that tunnel. Keep admin credentials separate.
-3. Add the tunnel to `codexify.config.json` in your project:
+3. Add the project root and tunnel to `~/.codexify/codexify.config.json` (or another explicitly selected config):
 
    ```json
    {
+     "workDir": "/absolute/path/to/your/project",
      "openaiTunnel": {
        "tunnelId": "tunnel_0123456789abcdef0123456789abcdef",
        "apiKeyRef": "env:CONTROL_PLANE_API_KEY"
@@ -58,7 +73,7 @@ If you'd rather not use the wizard:
    }
    ```
 
-4. Export the runtime key and start:
+4. Export the runtime key and start in the foreground, or install/restart the background service:
 
    ```bash
    export CONTROL_PLANE_API_KEY='...'

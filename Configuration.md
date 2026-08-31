@@ -15,7 +15,7 @@ Relative paths from `--config` or `CODEXIFY_CONFIG` resolve against the process'
 
 This page is the full reference. Jump to a block:
 
-[multiProject](#multiproject) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
+[workDir](#workdir) · [multiProject](#multiproject) · [projectCloneDir](#projectclonedir) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
 
 ---
 
@@ -23,7 +23,9 @@ This page is the full reference. Jump to a block:
 
 ```json
 {
+  "workDir": "/absolute/path/to/project",
   "multiProject": false,
+  "projectCloneDir": "/path/to/projects",
   "worktrees": {
     "mode": "auto",
     "root": "/path/to/worktrees",
@@ -62,6 +64,7 @@ This page is the full reference. Jump to a block:
     "rootMarkers": [".git"]
   },
   "output": {
+    "maxToolOutputTokens": 10000,
     "maxFileLines": 1000,
     "maxFileBytes": 131072,
     "maxEntries": 500,
@@ -122,9 +125,17 @@ This page is the full reference. Jump to a block:
 
 ---
 
+## workDir
+
+Absolute project directory for single-project server mode, or the multi-project access root when `multiProject` is enabled. `--work-dir` overrides it. A server launch needs one of these two sources; background-service launches rely on the config value because the service is designed to start unattended.
+
 ## multiProject
 
 Boolean; config-file equivalent of `--multi-project`. In that mode the process still reads one static config; project selection changes only the *effective work directory* used by project-scoped tools, not the server configuration itself. See **[[Multi-Project Mode]]**.
+
+## projectCloneDir
+
+Directory where `set_project_root` clones a Git repository requested by URL when no matching local checkout exists. It defaults to the multi-project access root (`--work-dir`); a relative path resolves against that access root, and `--project-clone-dir` overrides the config value. The directory must already exist and canonicalize to the access root or one of its descendants. Codexify never overwrites an unrelated file or checkout at the conventional clone destination. See **[[Multi-Project Mode]]**.
 
 ## worktrees
 
@@ -209,6 +220,7 @@ Bounds what a single tool call may return, so no one call floods ChatGPT's conte
 
 | Key | Default | Description |
 |-----|---------|-------------|
+| `maxToolOutputTokens` | `10000` | Approximate connector-wide ceiling applied independently to textual `content` and model-visible `structuredContent`. Call-level command budgets may lower it but cannot raise it; component-only result `_meta` is outside this model-context limit. |
 | `maxFileLines` | `1000` | Lines `read_file` returns per call; a caller's `limit` can lower but not raise this. |
 | `maxFileBytes` | `131072` | Byte ceiling for the same window — what actually bounds a minified file. |
 | `maxEntries` | `500` | Results per `glob` or `list_directory` call. |
@@ -249,15 +261,15 @@ Governs `import_host_file` — streaming a ChatGPT attachment or generated file 
 
 ## artifactEgress
 
-Governs `export_host_file` — the reverse of ingress: exporting one existing project file to ChatGPT as a downloadable MCP `resource_link`. See **[[Tools Reference]]** and **[[Security Model]]**.
+Governs `export_host_file` **and** the opaque capabilities used to proxy `resource_link` results returned by bridged MCP servers. See **[[Tools Reference]]**, **[[Bridging MCP Servers]]**, and **[[Security Model]]**.
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `enabled` | `true` | Expose `export_host_file`; `false` removes the tool from `tools/list` (dropping the tool count by one). Independent of `artifactIngress`. |
-| `maxFileBytes` | `104857600` | Max bytes for one exported file (100 MiB), enforced before the read and again while streaming so a file that grows mid-read is rejected. |
-| `maxCachedBytes` | `268435456` | Process-wide ceiling (256 MiB) on all cached snapshot bytes together; the oldest references are evicted to stay within it. Must be at least `maxFileBytes`. |
-| `maxReferences` | `64` | Max live resource references, `1`–`1024`; the oldest is evicted when a new export would exceed it. |
-| `referenceTtlMs` | `300000` | Lifetime of an opaque resource capability after the tool call (5 minutes). Expired, evicted, or restart-invalidated references return `resource_not_found`; call `export_host_file` again for a fresh one. |
+| `enabled` | `true` | Expose `export_host_file` and allow bridged upstream `resource_link` results to be proxied. `false` removes the native export tool and leaves bridged resource links unavailable. Independent of `artifactIngress`. |
+| `maxFileBytes` | `104857600` | Max bytes for one native exported snapshot or one proxied upstream resource (100 MiB). Native files are checked before/during snapshotting; bridged resources are checked from advertised and actual `resources/read` content. |
+| `maxCachedBytes` | `268435456` | Process-wide ceiling (256 MiB) on immutable **native** snapshot bytes; bridged resources are fetched on demand and do not consume this cache. Must be at least `maxFileBytes`. |
+| `maxReferences` | `64` | Max live references, `1`–`1024`, in each egress capability store. Native snapshots and bridged-upstream mappings are independently bounded and evict their oldest entry when full. |
+| `referenceTtlMs` | `300000` | Lifetime of native and bridged opaque resource capabilities after the producing tool call (5 minutes). Expired references return `resource_not_found`; invoke the producing tool again for a fresh reference. |
 
 ## memory
 
@@ -277,7 +289,7 @@ Governs `SKILL.md` discovery. See **[[AGENTS and Skills]]**.
 |-----|---------|-------------|
 | `enabled` | `true` | `false` searches nothing. |
 | `dirs` | `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills` | User-scope directories, **replacing** the home defaults. Relative paths resolve against the work directory. |
-| `includePlugins` | `true` | Discover installed Claude Code plugin skills. Setting `dirs` disables this unless you set it back to `true`. |
+| `includePlugins` | `true` | Discover enabled installed OpenAI Codex and Claude Code plugin skills. Setting `dirs` disables plugin discovery unless you set it back to `true`. |
 
 ## codexMcp
 

@@ -6,21 +6,23 @@ Codex runs against a large context window and keeps its session in a process you
 
 ## Spend the window on less
 
-Every tool that could return an unbounded amount of text stops at a budget and says so on its last line, naming the argument that continues from where it stopped:
+Model-visible tool results are bounded by `output.maxToolOutputTokens` (10,000 approximate tokens by default), independently for textual `content` and model-visible `structuredContent`. Component-only result `_meta`, such as the `show_diff` widget payload, stays outside that model-context ceiling. Tools with semantic paging limits also say how to continue:
 
 ```
 (showing lines 1-1000 of 4820 — call again with offset=1000 for the rest)
 ```
 
-That line matters as much as the cap. Silent truncation reads as "that was the whole file", which is worse than no cap at all. `read_file` has a **byte** ceiling as well as a line one, because a minified bundle is a single line several megabytes long that a line cap alone would hand back in full. `exec_command` and `grep` are bounded too, ported that way from Codex. The caps live in the `output` block — see **[[Configuration]]**.
+That line matters as much as the cap. Silent truncation reads as "that was the whole file", which is worse than no cap at all. `read_file` has a **byte** ceiling as well as a line one, because a minified bundle is a single line several megabytes long that a line cap alone would hand back in full. `grep` separately bounds match count, context, and individual long lines; `exec_command` / `write_stdin` clamp caller-requested output budgets to server policy; `run_command` drains stdout/stderr through bounded head/tail buffers. The caps live in the `output` block — see **[[Configuration]]**.
 
 ## Keep what would be expensive to rediscover
 
-- `remember` writes one keyed note.
+- `remember` creates one keyed note and refuses a key that already exists.
+- `update_memory_note` replaces an existing note and refuses a missing key.
+- `forget_memory_note` deletes an existing note.
 - `recall` hands back the notes **and the current plan**.
 - `update_plan` persists the plan too, so it survives the conversation that made it.
 
-Writing to a key that exists **replaces** it, and an empty value **deletes** it — a keyed store stays current where an append log accumulates contradictions until it's worthless.
+Creation, replacement, and deletion are separate operations, so an empty string is no longer overloaded as an implicit delete and each operation can carry the correct safety classification.
 
 ## Where state lives
 
@@ -70,5 +72,5 @@ See **[[AGENTS and Skills]]** for the project side.
 ## See also
 
 - **[[How It Works]]** — where bounding and persistence sit in the request lifecycle.
-- **[[Tools Reference]]** — `remember`, `recall`, `update_plan`.
+- **[[Tools Reference]]** — `remember`, `update_memory_note`, `forget_memory_note`, `recall`, `update_plan`.
 - **[[Configuration]]** — the `memory` and `output` blocks.

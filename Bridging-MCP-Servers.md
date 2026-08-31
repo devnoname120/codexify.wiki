@@ -2,7 +2,7 @@
 
 Codexify can act as an **MCP aggregator**: it connects to other MCP servers (local stdio or remote Streamable HTTP), discovers their tools at startup, and re-exposes them through its own `/mcp` endpoint — so the ChatGPT-side agent can call them too.
 
-Each server is re-exposed through one of three **exposure modes**, and calls are always forwarded **verbatim** — text, images, structured content, and error flags all pass through:
+Each server is re-exposed through one of three **exposure modes**. Ordinary text, images, structured content, and error flags are forwarded without reinterpretation. Upstream `resource_link` blocks are the deliberate exception: Codexify replaces their upstream URI with a bounded opaque capability so ChatGPT can read the resource through Codexify without learning the upstream routing URI.
 
 - **`direct`** — every upstream tool is offered individually as `<server>__<tool>` (e.g. `remote_exec__docker_ps`). The default for **explicit** `mcpServers` entries.
 - **`gateway`** — the whole server collapses to one dispatcher tool plus a generated skill. See [Gateway mode](#gateway-mode) below.
@@ -96,6 +96,12 @@ Set an empty array/object to replace an imported collection with an empty one. E
 - `type` is inferred (`command` → stdio, `url` → HTTP); aliases `"http"`, `"streamable-http"`, `"streamable_http"` accepted. **Legacy SSE and WebSocket are rejected.**
 
 OAuth login/credential persistence is **not** implemented — an OAuth-protected upstream must be given a usable bearer token via `bearerTokenEnvVar` or an env-backed `Authorization` header.
+
+### Resource links returned by upstream tools
+
+`resource_link` results work in **direct, gateway, and catalog** modes. Codexify does not expose the upstream URI downstream. Instead it returns a short-lived random `codexify://upstream-resource/...` capability tied to the exact upstream peer and resource URI. When the connector later calls `resources/read`, Codexify forwards that read over the existing authenticated upstream MCP transport, propagates cancellation, applies the upstream tool timeout, enforces `artifactEgress.maxFileBytes`, and rewrites returned `ResourceContents.uri` fields back to the opaque Codexify capability.
+
+These mappings use `artifactEgress.referenceTtlMs` and `maxReferences`; unlike native `export_host_file` snapshots, upstream resources are fetched on demand and do **not** consume `artifactEgress.maxCachedBytes`. Setting `artifactEgress.enabled: false` disables the native export tool and makes bridged upstream resource links unavailable. Codexify does not otherwise aggregate upstream `resources/list`, resource templates, prompts, or subscriptions.
 
 ## The startup banner tells you everything
 

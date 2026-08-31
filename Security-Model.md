@@ -46,8 +46,11 @@ In **single-project mode only**, `AGENTS.md` discovery may read above `--work-di
 ### Bounded native-file egress
 `export_host_file` (governed by `artifactEgress`, default on) is the reverse direction and is equally confined. It accepts only a relative regular-file path inside the active project, opens it through a capability-confined directory handle, and rejects absolute paths, traversal, symlink escapes, non-regular files, and growth past `maxFileBytes` (checked before and during the read). The result is an **immutable in-memory snapshot** behind a random 256-bit opaque capability URI — not a delayed path read — so replacing, truncating, deleting, or retargeting the source afterwards cannot change the served bytes. Capabilities are not added to `resources/list`, are shared only through the tool result, expire by `referenceTtlMs`, are evicted under `maxCachedBytes`/`maxReferences`, and disappear on restart; unknown/expired/evicted references return `resource_not_found`. Audit records only the number of resource links — never their URIs or filenames.
 
+### Bounded transitive resource egress
+If a bridged MCP tool returns a `resource_link`, Codexify never passes its upstream URI to ChatGPT. It replaces it with a random `codexify://upstream-resource/...` capability bound to that upstream peer and URI. A later downstream `resources/read` is forwarded through the existing authenticated MCP connection with cancellation and timeout propagation, bounded by `artifactEgress.maxFileBytes`, and the returned resource URI is rewritten back to the opaque capability. Mappings expire/evict under `referenceTtlMs` / `maxReferences`; upstream payload bytes are fetched on demand rather than stored in the native snapshot cache.
+
 ### Bounded state and reads outside the work dir
-`remember`/`update_plan` write `memory.json` under `~/.codexify/projects/`; multi-project also writes a binding record under `~/.codexify/conversation-projects/` (filename hashed from `openai/session`; raw value never stored). Skills may be read from `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or a Claude Code plugin — but `skills_read` is confined to a skill package that already exists; the `resource` path can't walk out into the rest of your home directory.
+The memory tools / `update_plan` write `memory.json` under `~/.codexify/projects/`; multi-project also writes a binding record under `~/.codexify/conversation-projects/` (filename hashed from `openai/session`; raw value never stored). Skills may be read from `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or an enabled installed Codex/Claude Code plugin. Codex plugin discovery reads only Codex's user config, the selected cache package, its manifest, and declared skill roots; `skills_read` is then confined to the discovered skill package and cannot walk into the rest of your home directory.
 
 ### Namespaced diff state
 Diff checkpoints are exactly two refs per conversation/project under `refs/codexify/diff/`, built through a temporary index, never modifying the real index/working tree. Existing `refs/codexify/review/` checkpoints from the older surface are migrated lazily into the diff namespace. See **[[Diff Checkpoints]]**.
@@ -57,6 +60,9 @@ MCP import and the project catalogue read the user-level Codex `config.toml` wit
 
 ### Optional per-conversation authorization
 When `conversationAuthToken` (exactly 64 lowercase hex characters) is configured, a single name-keyed gate refuses **every** tool except the gate itself until the conversation presents the matching token — checked before any tool body runs, so an unauthorized chat cannot reach the filesystem, commands, bridged servers, or the MCP catalogue. On the ChatGPT wire the gate is named `setup` and its parameter `ref` (not `authenticate`/`token`) purely to dodge ChatGPT's false-positive secret-leak refusal; `ref` still carries the exact token, compared in constant time — the token is never hashed into a digest before comparison and the naming does not weaken the gate. The grant is per **ChatGPT conversation** (or per MCP transport session for clients without ChatGPT metadata), persisted as a hashed record under `~/.codexify/conversation-authorizations/` (raw token never stored) so it survives reconnects and restarts. This is an access gate over the connector, **not** an encryption boundary: the token lives in `codexify.config.json` in plaintext, and it does not narrow what an authorized conversation can then reach. It composes with — does not replace — `--api-key` and tunnel-level access control.
+
+### Explicit privileged self-update
+`self_update` is a destructive/open-world operation and is accepted only after an explicit user request with `confirm=true`. It updates only the standard managed executable, downloads a bounded GitHub release, verifies SHA-256 before interruption, probes the staged binary, and schedules a private detached worker with fixed arguments. Service-supervised replacement retains a rollback executable until validation and restart complete. Windows self-update requires the background service so the running executable can be unlocked and restarted.
 
 ---
 
@@ -78,7 +84,7 @@ When `conversationAuthToken` (exactly 64 lowercase hex characters) is configured
 
 ## Bridged servers
 
-An explicit `mcpServers` entry or an imported Codex MCP — including plugin-contributed ones — forwards the model's calls verbatim with full delegated authority. Keep the surface small: prefer `tools`/`disabledTools` filters or `gateway` mode, keep secrets in `bearerTokenEnvVar`/`envHttpHeaders` rather than static JSON, and disable auto-import (`codexMcp.useCli: false` or `codexMcp.enabled: false`) if you don't want it. See **[[Bridging MCP Servers]]**.
+An explicit `mcpServers` entry or an imported Codex MCP — including plugin-contributed ones — receives model-directed calls with full delegated authority. Resource links are capability-rewritten as described above, but that reduces URI exposure rather than upstream authority. Keep the surface small: prefer `tools`/`disabledTools` filters or `gateway`/`catalog` mode, keep secrets in `bearerTokenEnvVar`/`envHttpHeaders` rather than static JSON, and disable auto-import (`codexMcp.useCli: false` or `codexMcp.enabled: false`) if you don't want it. See **[[Bridging MCP Servers]]**.
 
 ## The worktree setup-script gate
 

@@ -41,6 +41,10 @@ This wiki is for **people who run the server** — no Rust knowledge required. I
 - **Codex's behavioural brief** so the client edits carefully instead of rewriting files or running `git reset --hard`.
 - **Bounded output** so a single tool call never floods ChatGPT's context.
 - **Persistent plan and notes** that survive a new chat or a server restart.
+- **Provider-agnostic project cloning** in multi-project mode for HTTPS/SSH `.git` URLs, with exact GitHub branch/PR/commit selection.
+- **MCP resource proxying** so downloadable resources returned by bridged servers work through short-lived Codexify capabilities without exposing upstream URIs.
+- **Codex and Claude plugin skills** folded into the same progressive skill catalogue.
+- **Verified self-update** for standard installations, with detached service restart and rollback protection.
 - **Native outbound tunnel** — the server listens only on `127.0.0.1`, protects itself with a random per-process token, and never opens an inbound port.
 
 ## One-line mental model

@@ -60,6 +60,22 @@ The shell is picked by name from `$SHELL` (not the host platform). Starting from
 
 That's what **worktrees** are for. In multi-project mode with `mode: auto`, the second chat gets its own managed worktree. If you set `mode: never`, they share the checkout. See **[[Worktree Isolation]]**.
 
+## The background service or self-update failed
+
+Start with the rotating service log:
+
+```bash
+codexify service logs
+codexify service logs -f
+```
+
+- `codexify service enable` starts an installed service; `service install` recreates/updates its definition from the selected config.
+- `self_update` accepts only the standard `~/.codexify/bin` installation and requires `confirm=true` after an explicit update request.
+- A service-supervised successful update intentionally disconnects MCP while the detached worker swaps the executable and restarts the service.
+- After the updated server restarts, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh** so ChatGPT reloads the updated connector schema.
+- Windows self-update requires the background service; use the release installer first if Codexify was installed another way.
+- A fixed update lock rejects overlapping updates. If an earlier updater really is no longer running, the log identifies the stale lock path and remediation.
+
 ## Diagnosing anything else
 
 Turn up logging:

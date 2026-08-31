@@ -17,7 +17,7 @@ Not in native tunnel mode — it binds `127.0.0.1` and the tunnel client dials *
 Treat everything in the work directory (and, in multi-project mode, the whole access-root subtree) as read/write reachable by whoever can use the connector. The command allowlist is a guardrail against accidents, not a sandbox. **Don't point it at directories you don't trust the model with.** See **[[Security Model]]**.
 
 **How many tools does ChatGPT get?**
-27 in single-project mode, 29 in multi-project mode; one fewer if `artifactIngress.enabled` is `false`; plus any tools from bridged MCP servers. See **[[Tools Reference]]**.
+31 in default single-project mode and 33 in multi-project mode. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the `setup` gate. Bridged MCP exposure can add more tools. See **[[Tools Reference]]**.
 
 **Why does my chat "forget" the plan between sessions?**
 It shouldn't — task state persists in `~/.codexify/projects/…/memory.json` and returns via `instructions` or one `recall`. If it truly forgets, `memory.enabled` may be `false`, or you're in a brand-new multi-project chat that hasn't selected its project yet. See **[[Context and Memory]]**.
@@ -35,7 +35,7 @@ Yes, safely — managed worktrees give the second chat its own checkout. See **[
 `show_diff` with `since: "last_diff"` (incremental, and the default) or `"project_open"` (full task diff). Compatible connectors render an interactive diff card. See **[[Diff Checkpoints]]**.
 
 **Can I use my other MCP servers through this?**
-Yes — Codexify aggregates local stdio and remote Streamable HTTP servers and re-exposes their tools, and can auto-import from Codex's config. See **[[Bridging MCP Servers]]**.
+Yes — Codexify aggregates local stdio and remote Streamable HTTP servers, can auto-import them from Codex's config, and proxies `resource_link` results through opaque bounded capabilities so downloadable upstream resources work too. See **[[Bridging MCP Servers]]**.
 
 **Where do I put the OpenAI runtime key?**
 Never as a literal in config — use `env:NAME` or `file:/path` via `openaiTunnel.apiKeyRef`. Use a *restricted* key (Tunnels Read + Use), not an admin key. The wizard stores it in a locked-down `file:` reference. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.

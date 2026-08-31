@@ -7,7 +7,7 @@ Codexify connects to ChatGPT through a developer-mode connector. There are two c
 ## With the native OpenAI tunnel (recommended)
 
 1. In ChatGPT, enable **Developer mode**.
-2. Configure `openaiTunnel` in `codexify.config.json` (or use `codexify quickstart`), export the referenced runtime key, and start Codexify. Keep the process running for connector discovery and every tool call.
+2. Configure `openaiTunnel` in `codexify.config.json` (or use `codexify quickstart`) and make sure Codexify is running. The release installer normally keeps it alive through the per-user background service; a manual foreground launch must stay running for connector discovery and every tool call.
 3. In ChatGPT's connector/plugin settings, create a developer-mode connector with **Connection type: Tunnel**.
 4. Select the same tunnel ID that Codexify reports as **ready**. Set **Authentication** to **None**.
 5. Set the connector's permissions to **Allow all actions** if you don't want per-call confirmations.
@@ -39,6 +39,7 @@ After a successful call the grant is remembered for that ChatGPT conversation (r
 
    ```json
    {
+     "workDir": "/absolute/path/to/your/project",
      "openaiTunnel": {
        "tunnelId": "tunnel_0123456789abcdef0123456789abcdef",
        "apiKeyRef": "env:CONTROL_PLANE_API_KEY"
@@ -93,6 +94,8 @@ Call set_project_root with path "my-project", then call get_agent_brief and foll
 
 Task: <what you want done>
 ```
+
+An exact supported Git repository URL can be passed directly instead of a local path. Provider-agnostic HTTPS/SSH clone URLs must end in `.git`; GitHub additionally accepts repository-root, branch, PR, and full-commit URLs. See **[[Multi-Project Mode]]** for the accepted transports and exact-target rules.
 
 By intent (let the agent search):
 

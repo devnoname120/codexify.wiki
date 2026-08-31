@@ -63,9 +63,15 @@ description: Cut and publish a release of this project
 |-------|-------------|
 | `repo` | `.agents/skills`, `.codex/skills`, `.claude/skills`, in every directory from the project root down to the work directory. |
 | `user` | `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or whatever `skills.dirs` names instead. |
-| `plugin` | Installed **Claude Code plugin** skills, namespaced `<plugin>:<skill>` (e.g. `idasql:decompiler`). Highest installed version wins. |
+| `plugin` | Enabled installed **OpenAI Codex plugin** skills from the active Codex plugin cache, plus installed **Claude Code plugin** skills. Plugin skills are namespaced `<plugin>:<skill>`. |
 
 Repo skills come first, so a project decides how a name behaves inside it; a personal skill of the same name is shadowed and `skills_list` says so.
+
+### Plugin skills
+
+For OpenAI Codex plugins, Codexify reads enabled `[plugins."<plugin>@<marketplace>"]` entries from Codex's user `config.toml`, resolves the same active cached package version, and follows the plugin manifest rather than assuming one fixed directory layout. Current Agent Plugin manifests use direct children under `skills/`; legacy manifests may declare other skill roots, which are searched recursively. Legacy migrated-command skills are included, and `[[skills.config]]` name/path enablement rules are honored.
+
+Codexify also retains Claude Code plugin discovery, selecting the highest installed plugin version. `skills.includePlugins: false` disables both Codex and Claude plugin packages. Setting `skills.dirs` replaces the standalone user roots and disables plugin discovery unless `includePlugins: true` is set alongside it.
 
 ### Progressive disclosure
 

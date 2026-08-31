@@ -1,6 +1,6 @@
 # CLI Reference
 
-Everything Codexify accepts on the command line. There are two commands — `quickstart` and `projects list` — plus the default (no subcommand) **server mode**, which is what you run day to day.
+Everything Codexify accepts on the command line. The public command groups are `quickstart`, `projects list`, and `service …`, plus the default (no subcommand) **server mode** that runs the MCP bridge directly.
 
 > **Precedence:** CLI flags always override values from `codexify.config.json`. A missing config file is tolerated; built-in defaults are used and the startup banner says so.
 
@@ -18,10 +18,11 @@ codexify --work-dir /path/to/your/project
 
 | Flag | Required | Default | What it does |
 |------|----------|---------|--------------|
-| `--work-dir <DIR>` | **Yes** | — | The project directory. With `--multi-project` (or `projects list`) it becomes an **access root** instead of the active project. Every project-scoped tool resolves paths relative to this. |
+| `--work-dir <DIR>` | Conditional | `workDir` | The project directory. With `--multi-project` (or `projects list`) it becomes an **access root** instead of the active project. Required only when the selected config does not set `workDir`. |
 | `--multi-project` | No | Disabled | Turn `--work-dir` into an access root: each ChatGPT conversation binds once to a project beneath it. Other clients fall back to a transport-session binding. See **[[Multi-Project Mode]]**. |
 | `--worktree-mode <MODE>` | No | `auto` | Worktree policy in multi-project mode: `auto`, `always`, or `never`. See **[[Worktree Isolation]]**. |
 | `--worktree-root <DIR>` | No | Codex worktree location | Parent directory for managed conversation worktrees. |
+| `--project-clone-dir <DIR>` | No | Multi-project access root | Directory where `set_project_root` clones requested Git repositories that have no matching local checkout. It must resolve inside the access root. |
 | `--port <PORT>` | No | `3000` | Server port (legacy/external mode). Native tunnel mode binds loopback regardless. |
 | `--api-key <KEY>` | No | — | Require `Authorization: Bearer <key>` on all requests except `/health`. **Cannot** be combined with native tunnel mode (which owns its own token). |
 | `--config <PATH>` | No | `CODEXIFY_CONFIG`, then `~/.codexify/codexify.config.json` | Explicit config file path (highest priority). Relative paths resolve from the startup directory; tolerated if missing. See **config discovery** below. |
@@ -35,9 +36,9 @@ codexify --work-dir /path/to/your/project
 | `--openai-tunnel-client <PATH>` | No | Managed pinned runtime | Use an explicit `tunnel-client` / `tunnel-client-runtime` binary instead of the managed one. |
 | `--openai-tunnel-organization-id <ID>` | No | — | Optional OpenAI organization ID sent by the tunnel client. |
 
-### The one required flag
+### Project root requirement
 
-`--work-dir` is the only mandatory argument. Everything else has a default or a config-file equivalent. In **single-project** mode it *is* the project root; in **multi-project** mode it is the boundary beneath which projects are selected. Nothing a tool does can escape this directory (with one bounded, read-only exception for `AGENTS.md` discovery — see **[[Security Model]]**).
+Codexify needs a project root from either `--work-dir` or the top-level `workDir` config key. In **single-project** mode that value is the project root; in **multi-project** mode it is the access boundary beneath which projects are selected. Background-service launches normally use `workDir` from the config. Nothing a structured filesystem tool does can escape the active project root (with one bounded, read-only exception for `AGENTS.md` discovery — see **[[Security Model]]**).
 
 ### Common invocations
 
@@ -110,6 +111,23 @@ codexify projects list --work-dir /path/to/projects --show-skipped
 | `--show-skipped` | Off | Also print paths rejected as missing, untrusted, or outside the access root, plus merged duplicates. |
 
 `--show-skipped` is deliberately **local-only**: normal CLI output and the `list_projects` tool expose only aggregate warnings, so an agent never learns absolute paths it cannot select.
+
+---
+
+## `codexify service …`
+
+The release installers register a per-user service. These commands manage it directly:
+
+| Command | What it does |
+|---|---|
+| `codexify service install` | Create/update the native per-user service using the selected config and start it. |
+| `codexify service enable` | Enable and start an installed service. |
+| `codexify service disable` | Stop and disable an installed service. |
+| `codexify service logs` | Print the rotating service log. |
+| `codexify service logs -f` | Follow the service log. |
+| `codexify service remove` | Stop and remove the service definition. |
+
+`service install` uses the normal config selection (`--config`, then `CODEXIFY_CONFIG`, then `~/.codexify/codexify.config.json`). The internal `service run` command is what the OS service manager launches; it is not the normal way to start Codexify manually. See **[[Installation]]**.
 
 ---
 

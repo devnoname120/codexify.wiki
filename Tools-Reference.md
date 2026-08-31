@@ -1,6 +1,6 @@
 # Tools Reference
 
-These are the tools Codexify exposes to ChatGPT. **28 in default single-project mode, 30 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
+These are the tools Codexify exposes to ChatGPT. **31 in default single-project mode, 33 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
 
 Every project-scoped path resolves relative to the **active project root**: `--work-dir` in single-project mode, or the root the current ChatGPT conversation selected in multi-project mode.
 
@@ -50,7 +50,10 @@ Codex's dotted names are flattened to underscores because MCP tool names must ma
 | `get_agent_brief` | Return the whole operating brief — behaviour, environment, saved state, project rules — in one call. |
 | `get_environment` | Report the OS, the shell `exec_command` uses, the work directory, and what the policy allows. |
 | `get_project_doc` | Read the project's `AGENTS.md` instructions. |
-| `remember` | Save one durable note about the task under a short key. |
+| `self_update` | After an explicit user request, download and verify the latest Codexify release and schedule a detached executable replacement; service-supervised updates stop/restart the service after the tool response is delivered. Requires `confirm=true`. After Codexify restarts, refresh the Codexify connector from ChatGPT Settings so its tool schema is reloaded. |
+| `remember` | Create one durable note under a new short key; it refuses to overwrite an existing key. |
+| `update_memory_note` | Replace one existing durable note without creating a missing key. |
+| `forget_memory_note` | Delete one existing durable note. |
 | `recall` | Return the plan and notes saved by earlier turns or conversations. |
 
 Why these exist: Codex puts its brief in a system prompt, the OS/shell in an `<environment_context>` message, and `AGENTS.md` straight into the prompt — all channels an MCP server doesn't have, so the same facts become tool calls (and part of the server's `instructions`). `remember`/`recall` exist for the opposite reason: a chat window loses its context, so state is written to disk. See **[[Context and Memory]]**.
@@ -60,7 +63,7 @@ Why these exist: Codex puts its brief in a system prompt, the OS/shell in an `<e
 | Tool | Description |
 |------|-------------|
 | `list_projects` | Search the read-only project catalogue before binding. Returns relative selectors, names, aliases, descriptions, trust metadata, and sanitized warnings. It **never** selects a project. |
-| `set_project_root` | Bind the current ChatGPT conversation to one project beneath the access root. `path` may be an existing directory, a `list_projects` selector, or a **GitHub URL** (HTTPS/SSH repo root, HTTPS `/tree/<branch>`, or HTTPS `/pull/<number>`) — Codexify reuses an unambiguous local checkout or `git clone`s into `projectCloneDir`, fetching the exact ref into a detached worktree for branch/PR URLs. Re-selecting the same directory is idempotent; switching is rejected. |
+| `set_project_root` | Bind the current ChatGPT conversation to one project beneath the access root. `path` may be an existing directory, a `list_projects` selector, a provider-agnostic HTTPS/SSH Git clone URL ending in `.git`, or a supported GitHub repository/branch/PR/full-commit URL. Codexify reuses an unambiguous matching checkout or clones into `projectCloneDir`; targeted GitHub URLs select the exact ref without moving an unrelated source checkout. Re-selecting the same target is idempotent; switching is rejected. |
 
 See **[[Multi-Project Mode]]**.
 
