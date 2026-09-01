@@ -15,6 +15,7 @@ Common problems and where to look. When in doubt, **read the startup banner** â€
 
 - **Onboard the chat:** ChatGPT Web isn't reliable about reading `instructions`. Open with *"Call get_agent_brief and follow it for the rest of this chat."* If it drifts, ask for the brief again.
 - **Multi-project:** project-scoped tools are unavailable until you bind a project. Call `set_project_root` (exact path) or `list_projects` (by intent) first. See **[[Multi-Project Mode]]**.
+- **No repository needed:** choose **Chat without a project** in the setup app, or call `set_project_root` with `withoutProject: true`, to get a private scratch workspace. This choice cannot later be changed into a project binding in the same chat.
 - **`import_host_file` gone?** It's removed when `artifactIngress.enabled` is `false`.
 - **Large bridged tool set not surfacing?** Some clients (ChatGPT included) won't show many bridged tools â€” use **gateway mode**. See **[[Bridging MCP Servers]]**.
 
@@ -75,6 +76,12 @@ codexify service logs -f
 - After the updated server restarts, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh** so ChatGPT reloads the updated connector schema.
 - Windows self-update requires the background service; use the release installer first if Codexify was installed another way.
 - A fixed update lock rejects overlapping updates. If an earlier updater really is no longer running, the log identifies the stale lock path and remediation.
+
+## The setup app reports warnings or stale tools
+
+- **Check for updates** performs a fresh release check instead of reusing the normal latest-version cache.
+- **Doctor** runs structured diagnostics asynchronously. Healthy automatic results stay hidden; warnings are summarized, failures expand into individual checks, and **Autofix** sends the findings to ChatGPT for remediation.
+- If setup says the connector schema is stale, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh**. Codexify deliberately does not probe connector IDs or navigate to a connector-specific settings URL.
 
 ## Diagnosing anything else
 

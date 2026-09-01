@@ -75,6 +75,8 @@ Set `openaiTunnel.clientPath` or pass `--openai-tunnel-client /path/to/tunnel-cl
 
 ## Onboarding a chat
 
+In multi-project mode, an unbound chat's `setup` app shows a searchable project chooser and a **Chat without a project** option. Search results come from `list_projects`; selecting a row calls `set_project_root`. The chooser is replaced by the selected direct checkout, managed worktree plus source checkout, or private scratch path. Stale debounced search results are discarded rather than replacing newer results.
+
 `instructions` is the proper channel, but ChatGPT Web isn't reliable about showing it to the model. One line fixes that:
 
 ```
@@ -105,7 +107,19 @@ Call list_projects with a query derived from the task. If exactly one candidate 
 Task: <what you want done>
 ```
 
-On a **later** turn in an already-bound chat, the path doesn't need repeating — just `get_agent_brief`. A conversation **cannot switch projects** once bound; start a new chat for a different project. See **[[Multi-Project Mode]]**.
+Without a repository:
+
+```
+Call set_project_root with withoutProject true, then call get_agent_brief and follow it for the rest of this chat.
+
+Task: <what you want done>
+```
+
+The scratch workspace persists across reconnects and Codexify restarts for that ChatGPT conversation. It is outside the configured project access root and does not expose the project catalogue's files. Start another chat if you later need a real project.
+
+The setup app also keeps **Check for updates** and **Doctor** available. Manual update checks bypass the latest-version cache. Doctor runs asynchronously; warnings and failures expose **Autofix**, which sends the structured findings back to ChatGPT. When the connector schema is stale, follow the setup response's instruction to refresh the connector in ChatGPT Settings; the app no longer tries to infer or open a connector-specific settings URL itself.
+
+On a **later** turn in an already-bound chat, the selection doesn't need repeating — just `get_agent_brief`. A conversation **cannot switch workspaces** once bound; start a new chat for a different project or a projectless scratch workspace. See **[[Multi-Project Mode]]**.
 
 ---
 

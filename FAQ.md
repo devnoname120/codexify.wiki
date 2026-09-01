@@ -17,7 +17,7 @@ Not in native tunnel mode — it binds `127.0.0.1` and the tunnel client dials *
 Treat everything in the work directory (and, in multi-project mode, the whole access-root subtree) as read/write reachable by whoever can use the connector. The command allowlist is a guardrail against accidents, not a sandbox. **Don't point it at directories you don't trust the model with.** See **[[Security Model]]**.
 
 **How many tools does ChatGPT get?**
-31 in default single-project mode and 33 in multi-project mode. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the `setup` gate. Bridged MCP exposure can add more tools. See **[[Tools Reference]]**.
+33 in default single-project mode and 35 in multi-project mode. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the `setup` gate. The count includes private app-only diagnostics such as `check_for_updates`; bridged MCP exposure can add more tools. See **[[Tools Reference]]**.
 
 **Why does my chat "forget" the plan between sessions?**
 It shouldn't — task state persists in `~/.codexify/projects/…/memory.json` and returns via `instructions` or one `recall`. If it truly forgets, `memory.enabled` may be `false`, or you're in a brand-new multi-project chat that hasn't selected its project yet. See **[[Context and Memory]]**.

@@ -55,7 +55,7 @@ The raw `openai/session` value is never written — only its SHA-256-derived key
 ## How saved state reaches a new chat
 
 - **Single-project mode:** `instructions` is rebuilt for every MCP session, so a new conversation opens with the saved plan and notes already in front of it, under a `## Saved state` heading between the environment and `AGENTS.md`.
-- **Multi-project mode:** initialize-time instructions stay project-neutral (the conversation identifier arrives on tool calls, after `initialize`). Calling `get_agent_brief` restores an existing binding automatically; for a new conversation it says `set_project_root` is required. After binding, `get_agent_brief` returns the environment, saved state, skills, and `AGENTS.md` for the selected project.
+- **Multi-project mode:** initialize-time instructions stay project-neutral (the conversation identifier arrives on tool calls, after `initialize`). Calling `get_agent_brief` restores an existing project or projectless scratch binding automatically; for a new conversation it says `set_project_root` is required. After binding, `get_agent_brief` returns the environment, saved state, skills, and `AGENTS.md` instructions for the selected project or private scratch workspace.
 
 If the client ignores `instructions`, one `recall` gets the same saved state after selection.
 

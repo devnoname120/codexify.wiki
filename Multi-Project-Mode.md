@@ -14,13 +14,24 @@ One static `codexify.config.json` is still read once at startup; selection chang
 
 ## How a conversation binds
 
-Each conversation binds a project **exactly once**, through `set_project_root`. When the exact path isn't known, `list_projects` provides a search step first.
+Each conversation chooses a workspace **exactly once**, through `set_project_root`: either a project or a private scratch workspace. When the exact project path isn't known, `list_projects` provides a search step first. The `setup` app presents the same choices as a searchable project picker, with **Chat without a project** fixed above the project results.
 
 - **Path rules.** The path is relative to the access root or absolute, but its canonical target must be an existing directory *inside* that root. Traversal (`..`) and symlink escapes are rejected *after* canonicalization, so a link pointing outside can't smuggle a selection past the check.
 - **Git repository URLs.** `path` may instead be a provider-agnostic HTTPS or SSH clone URL ending in `.git`, including GitLab and SCP-style SSH forms such as `git@gitlab.com:group/repository.git`. GitHub additionally accepts repository-root URLs without `.git` plus HTTPS branch (`/tree/<branch>`), pull-request (`/pull/<number>`), and full-40-hex commit (`/commit/<sha>`) URLs. Codexify reuses exactly one matching local checkout when possible, otherwise it clones into `projectCloneDir` / `--project-clone-dir` (default: the access root). Provider-agnostic URLs select the repository's default checkout. Targeted GitHub URLs fetch the exact branch/PR/commit; when an existing source checkout is on another commit, Codexify leaves it untouched and binds a detached managed worktree at the requested target. Credential-bearing HTTPS URLs, query strings/fragments, `file://`, plain HTTP, `git://`, and other arbitrary transports are rejected.
 - **Binding scope.** The binding belongs to the **ChatGPT conversation**, keyed from `_meta["openai/session"]` (hashed, never stored raw). Simultaneous chats can hold different projects, and a later turn recovers its own root after MCP reconnects or a server restart. A client with no ChatGPT conversation metadata falls back to a binding that lasts only the current MCP transport session.
 - **No switching.** A conversation cannot switch roots once bound — start another chat for another project. Re-selecting the same canonical path is idempotent.
 - **Before selection.** Project-scoped tools are unavailable and say why. `list_projects` and `set_project_root` are the two project-independent tools present for this workflow.
+
+### Chat without a project
+
+Pass `withoutProject: true` to `set_project_root`, or choose **Chat without a project** in the setup app, when the task needs files and commands but no repository. This choice is mutually exclusive with `path`.
+
+- A ChatGPT conversation receives a durable private scratch directory outside the configured project access root. Its files and binding survive MCP reconnects and Codexify restarts.
+- A generic MCP client without stable ChatGPT conversation metadata receives a transport-scoped scratch directory that is removed when that transport session ends.
+- Filesystem, command, memory, skill, and project-instruction tools resolve against the scratch directory. The project catalogue and configured access-root contents are not exposed through it.
+- The scratch choice is immutable, just like a project binding. Start a new chat to choose a project later.
+
+After either choice, call `get_agent_brief` before using workspace-scoped tools. `set_project_root` reports the active scratch path, or both the active managed worktree and source checkout when they differ.
 
 ## The project catalogue
 
@@ -65,6 +76,7 @@ Git URL selection is separate from catalogue listing. Before cloning, Codexify c
 ## Per-conversation isolation
 
 - **Worktrees.** With the default worktree mode, the first conversation selecting a Git project uses the source checkout directly; a second conversation gets a detached managed worktree so concurrent chats never edit the same tree. See **[[Worktree Isolation]]**.
+- **Scratch workspaces.** Projectless chats do not create or reuse Git worktrees. Their private scratch roots have the conversation or transport lifetime described above.
 - **Saved state.** With an explicit `memory.dir`, each selected project gets its own hashed child directory. Conversation bindings stay enabled even when `memory.enabled` is `false`. See **[[Context and Memory]]**.
 - **Diff checkpoints.** Namespaced per conversation/project pair. See **[[Diff Checkpoints]]**.
 
