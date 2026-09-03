@@ -117,7 +117,9 @@ Task: <what you want done>
 
 The scratch workspace persists across reconnects and Codexify restarts for that ChatGPT conversation. It is outside the configured project access root and does not expose the project catalogue's files. Start another chat if you later need a real project.
 
-The setup app also keeps **Check for updates** and **Doctor** available. Manual update checks bypass the latest-version cache. Doctor runs asynchronously; warnings and failures expose **Autofix**, which sends the structured findings back to ChatGPT. When the connector schema is stale, follow the setup response's instruction to refresh the connector in ChatGPT Settings; the app no longer tries to infer or open a connector-specific settings URL itself.
+The setup app also keeps **Check for updates** and **Doctor** available. Manual update checks bypass the latest-version cache. Doctor runs asynchronously; warnings and failures expose **Autofix**, which sends the structured findings back to ChatGPT. When the connector schema is stale, the row-local **Refresh** action derives a connector slug only from a same-origin `asdk_app_<slug>.web-sandbox.oaiusercontent.com` ancestor and opens `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` through ChatGPT's link-opening API. If no validated sandbox slug is available, it falls back to `#settings/Plugins`. Refresh opens settings only; it does not mutate connector state or create an agent turn.
+
+The current setup MCP App resource is `ui://codexify/setup/v3/mcp-app.html`. `ui://codexify/setup/v2/mcp-app.html` and `ui://codexify/setup/v1/mcp-app.html` remain readable so existing cards can remount. Set `uiWidgets: false` to suppress Codexify's built-in setup, diff, and updater apps while keeping their underlying tools available; see **[[Configuration]]**.
 
 On a **later** turn in an already-bound chat, the selection doesn't need repeating — just `get_agent_brief`. A conversation **cannot switch workspaces** once bound; start a new chat for a different project or a projectless scratch workspace. See **[[Multi-Project Mode]]**.
 

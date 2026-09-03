@@ -57,6 +57,11 @@ The memory tools / `update_plan` write `memory.json` under `~/.codexify/projects
 ### Namespaced diff state
 Diff checkpoints are exactly two refs per conversation/project under `refs/codexify/diff/`, built through a temporary index, never modifying the real index/working tree. Existing `refs/codexify/review/` checkpoints from the older surface are migrated lazily into the diff namespace. See **[[Diff Checkpoints]]**.
 
+### Widget presentation is not an authority boundary
+`uiWidgets` defaults to `true`. Setting it to `false` removes Codexify's built-in MCP Apps extension/resources, widget template/access metadata, and component-only diff/updater/debug payloads, but it does **not** remove or de-authorize the underlying tools. `show_diff` still maintains its private checkpoint state and `self_update` retains the same destructive/open-world authority; only their widget presentation changes. App-only helpers remain private rather than becoming model-visible.
+
+The setup app's stale-schema **Refresh** action also keeps connector routing data out of model inference. It accepts a connector slug only from a same-origin ancestor whose hostname matches `asdk_app_<slug>.web-sandbox.oaiusercontent.com`, then opens the relative `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` route through ChatGPT's link-opening API. If that validated sandbox identity is unavailable it uses the generic `#settings/Plugins` route. Refresh does not send a model prompt or mutate connector state.
+
 ### Read-only Codex config discovery
 MCP import and the project catalogue read the user-level Codex `config.toml` without rewriting it. Native Codex trust does **not** override the access-root boundary.
 

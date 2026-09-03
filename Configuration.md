@@ -15,7 +15,7 @@ Relative paths from `--config` or `CODEXIFY_CONFIG` resolve against the process'
 
 This page is the full reference. Jump to a block:
 
-[workDir](#workdir) · [multiProject](#multiproject) · [projectCloneDir](#projectclonedir) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
+[workDir](#workdir) · [uiWidgets](#uiwidgets) · [multiProject](#multiproject) · [projectCloneDir](#projectclonedir) · [worktrees](#worktrees) · [allowedCommands](#allowedcommands) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [conversationAuthToken](#conversationauthtoken) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
 
 ---
 
@@ -24,6 +24,7 @@ This page is the full reference. Jump to a block:
 ```json
 {
   "workDir": "/absolute/path/to/project",
+  "uiWidgets": true,
   "multiProject": false,
   "projectCloneDir": "/path/to/projects",
   "worktrees": {
@@ -128,6 +129,12 @@ This page is the full reference. Jump to a block:
 ## workDir
 
 Absolute project directory for single-project server mode, or the multi-project access root when `multiProject` is enabled. `--work-dir` overrides it. A server launch needs one of these two sources; background-service launches rely on the config value because the service is designed to start unattended.
+
+## uiWidgets
+
+Boolean; defaults to `true`. It controls Codexify's built-in MCP App widgets without disabling the underlying tools or general MCP resource support.
+
+With `uiWidgets: false`, Codexify omits the MCP Apps extension, the built-in setup/diff/updater UI resources, widget template/access metadata, component-only diff/updater payloads, and widget timing metadata. App-only helper tools remain private, `export_host_file` and bridged resources remain available according to their own configuration, `show_diff` still advances/checks checkpoints but returns only its concise text summary and skips unified-patch generation, and `self_update` still works with progress available through `codexify service logs -f`.
 
 ## multiProject
 

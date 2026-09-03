@@ -1,6 +1,6 @@
 # Diff Checkpoints
 
-`show_diff` lets ChatGPT show you exactly what it touched — either the **full task diff** or only the changes **since the last diff**. On compatible ChatGPT connectors it renders as an interactive diff card.
+`show_diff` lets ChatGPT show you exactly what it touched — either the **full task diff** or only the changes **since the last diff**. With the default `uiWidgets: true`, compatible ChatGPT connectors render it as an interactive diff card.
 
 ---
 
@@ -19,9 +19,9 @@ It accepts:
 |---|---|---|
 | `since` | `"last_diff"` \| `"project_open"` | Which baseline to compare against. Defaults to `"last_diff"`. |
 | `advance` | `true` *(default)* / `false` | Whether to record the emitted snapshot as the next incremental baseline. This changes only Codexify's private diff cursor. |
-| `include_patch` | boolean | Whether to include the unified patch body. |
+| `include_patch` | boolean | Whether to include the unified patch body in widget metadata. It is ignored when `uiWidgets: false`. |
 
-The **model-visible** result is a concise text summary with aggregate counts, checkpoint status, and warnings — deliberately no `structuredContent`. The complete payload (bounded file records, rename sources, binary markers, warnings, and a **complete unified binary patch**) is attached to component-only result `_meta`, which ChatGPT forwards to the diff widget without adding the diff to model context. The patch is included when it fits `diff.maxPatchBytes` (default 4 MiB, regression-tested with 10,000 changed code lines); an oversized patch is **omitted explicitly** rather than returned as invalid partial hunks — metadata and stats remain available. Set `diff.maxPatchBytes` to `0` to disable patch bodies entirely.
+The **model-visible** result is a concise text summary with aggregate counts, checkpoint status, and warnings — deliberately no `structuredContent`. With `uiWidgets: true`, the complete payload (bounded file records, rename sources, binary markers, warnings, and a **complete unified binary patch**) is attached to component-only result `_meta`, which ChatGPT forwards to the diff widget without adding the diff to model context. The patch is included when it fits `diff.maxPatchBytes` (default 4 MiB, regression-tested with 10,000 changed code lines); an oversized patch is **omitted explicitly** rather than returned as invalid partial hunks — metadata and stats remain available. Set `diff.maxPatchBytes` to `0` to disable patch bodies entirely. With `uiWidgets: false`, no widget metadata is emitted and patch generation is skipped, while the text summary and checkpoint semantics remain unchanged.
 
 ## What it does — and doesn't — touch
 
@@ -53,11 +53,13 @@ Mutating tool calls and `show_diff` are serialized for the same owner/project th
 
 ## The diff card
 
-Codexify advertises the standard MCP Apps extension and serves the current self-contained resource at `ui://codexify/diff/v3/mcp-app.html`. Compatible ChatGPT developer connectors render `show_diff` as a GitHub-style file/statistic/patch card from component-only result metadata — no separate web service or public app publication needed. Clients that ignore MCP Apps metadata receive only the concise ordinary text result. Legacy review metadata and the v3, v2, and unversioned `ui://codexify/review/...` resources remain readable so existing cards can remount, but current `show_diff` results emit the diff-named metadata. Widget disclosure state persists across remounts. Cursor advancement completes before the result is returned and never waits for widget interaction; the card updates at the `show_diff` tool-call boundary and is **not** a continuous filesystem watcher.
+With `uiWidgets: true` (the default), Codexify advertises the standard MCP Apps extension and serves the current self-contained resource at `ui://codexify/diff/v3/mcp-app.html`. Compatible ChatGPT developer connectors render `show_diff` as a GitHub-style file/statistic/patch card from component-only result metadata — no separate web service or public app publication needed. Clients that ignore MCP Apps metadata receive only the concise ordinary text result. Legacy review metadata and the v3, v2, and unversioned `ui://codexify/review/...` resources remain readable so existing cards can remount, but current `show_diff` results emit the diff-named metadata. Widget disclosure state persists across remounts. Cursor advancement completes before the result is returned and never waits for widget interaction; the card updates at the `show_diff` tool-call boundary and is **not** a continuous filesystem watcher.
+
+With `uiWidgets: false`, Codexify does not advertise the MCP Apps extension or built-in diff resource and does not attach component-only diff metadata. `show_diff` itself remains available and still advances the same private checkpoint cursor when requested.
 
 ---
 
 ## See also
 
 - **[[Tools Reference]]** — `show_diff`, `git_commit`, `git_push`.
-- **[[Configuration]]** — the `diff` block.
+- **[[Configuration]]** — `uiWidgets` and the `diff` block.

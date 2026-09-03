@@ -32,7 +32,7 @@ Yes — `--multi-project` turns `--work-dir` into an access root and each chat s
 Yes, safely — managed worktrees give the second chat its own checkout. See **[[Worktree Isolation]]**.
 
 **How do I show ChatGPT only what changed?**
-`show_diff` with `since: "last_diff"` (incremental, and the default) or `"project_open"` (full task diff). Compatible connectors render an interactive diff card. See **[[Diff Checkpoints]]**.
+`show_diff` with `since: "last_diff"` (incremental, and the default) or `"project_open"` (full task diff). With the default `uiWidgets: true`, compatible connectors render an interactive diff card; with `uiWidgets: false`, the tool still returns the concise text summary and maintains checkpoints but skips widget metadata and patch generation. See **[[Diff Checkpoints]]**.
 
 **Can I use my other MCP servers through this?**
 Yes — Codexify aggregates local stdio and remote Streamable HTTP servers, can auto-import them from Codex's config, and proxies `resource_link` results through opaque bounded capabilities so downloadable upstream resources work too. See **[[Bridging MCP Servers]]**.

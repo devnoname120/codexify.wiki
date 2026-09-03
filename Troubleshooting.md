@@ -17,6 +17,7 @@ Common problems and where to look. When in doubt, **read the startup banner** â€
 - **Multi-project:** project-scoped tools are unavailable until you bind a project. Call `set_project_root` (exact path) or `list_projects` (by intent) first. See **[[Multi-Project Mode]]**.
 - **No repository needed:** choose **Chat without a project** in the setup app, or call `set_project_root` with `withoutProject: true`, to get a private scratch workspace. This choice cannot later be changed into a project binding in the same chat.
 - **`import_host_file` gone?** It's removed when `artifactIngress.enabled` is `false`.
+- **No setup/diff/updater cards?** `uiWidgets: false` deliberately removes Codexify's built-in MCP Apps and their widget metadata. The underlying tools remain available.
 - **Large bridged tool set not surfacing?** Some clients (ChatGPT included) won't show many bridged tools â€” use **gateway mode**. See **[[Bridging MCP Servers]]**.
 
 ## A bridged MCP server didn't load
@@ -74,6 +75,7 @@ codexify service logs -f
 - `self_update` accepts only the standard `~/.codexify/bin` installation and requires `confirm=true` after an explicit update request.
 - A service-supervised successful update intentionally disconnects MCP while the detached worker swaps the executable and restarts the service.
 - After the updated server restarts, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh** so ChatGPT reloads the updated connector schema.
+- With `uiWidgets: false`, `self_update` does not emit the updater component or component-only changelog payload; follow progress with `codexify service logs -f`.
 - Windows self-update requires the background service; use the release installer first if Codexify was installed another way.
 - A fixed update lock rejects overlapping updates. If an earlier updater really is no longer running, the log identifies the stale lock path and remediation.
 
@@ -81,7 +83,7 @@ codexify service logs -f
 
 - **Check for updates** performs a fresh release check instead of reusing the normal latest-version cache.
 - **Doctor** runs structured diagnostics asynchronously. Healthy automatic results stay hidden; warnings are summarized, failures expand into individual checks, and **Autofix** sends the findings to ChatGPT for remediation.
-- If setup says the connector schema is stale, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh**. Codexify deliberately does not probe connector IDs or navigate to a connector-specific settings URL.
+- If setup says the connector schema is stale, use its row-local **Refresh** action. The app accepts a connector slug only from a same-origin `asdk_app_<slug>.web-sandbox.oaiusercontent.com` ancestor, then opens the relative `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` route through ChatGPT's link-opening API; if that sandbox identity is unavailable it falls back to `#settings/Plugins`. The app does not send a Refresh prompt to the model or mutate connector state. In Settings, select Codexify if necessary, scroll below the tool list, and click the host-side **Refresh** control.
 
 ## Diagnosing anything else
 

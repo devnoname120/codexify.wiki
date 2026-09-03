@@ -1,6 +1,6 @@
 # Tools Reference
 
-These are the tools Codexify exposes to ChatGPT. **33 in default single-project mode, 35 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). One counted tool, `check_for_updates`, is app-only and hidden from the model. When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
+These are the tools Codexify exposes to ChatGPT. **33 in default single-project mode, 35 in multi-project mode.** Turning off `artifactIngress.enabled` removes `import_host_file` and `artifactEgress.enabled` removes `export_host_file`, each dropping the count by one. Configuring `conversationAuthToken` adds the `setup` gate tool (+1). `uiWidgets: false` does **not** change the tool count; it removes Codexify's built-in MCP App resources/widget metadata while keeping the underlying tools. One counted tool, `check_for_updates`, is app-only and hidden from the model. When [MCP bridging](Bridging-MCP-Servers) is configured, your other servers' tools are re-exposed here too, on top of these.
 
 Every project-scoped path resolves relative to the **active project root**: `--work-dir` in single-project mode, or the root the current ChatGPT conversation selected in multi-project mode.
 
@@ -18,7 +18,7 @@ Cheaper and safer than shelling out for the same job, and identical on Windows a
 | `export_host_file` | Snapshot one project-relative file and return a short-lived, opaque MCP `resource_link` ChatGPT can download — no local path or base64 text. Immutable bytes behind a 256-bit capability, bounded by `artifactEgress`. *(Removed when `artifactEgress.enabled` is `false`.)* |
 | `run_command` | Execute a command in the work directory (allowlist-restricted by `allowedCommands`). |
 | `git_status` | Show git status, parsed into changed files with status codes. |
-| `show_diff` | Present the working-tree diff from the project-open or last-diff checkpoint and, by default, record the emitted snapshot as the next incremental baseline. The model-visible result is concise text; compatible hosts receive the bounded complete diff payload in component-only result `_meta` for an interactive diff card, not model context. See **[[Diff Checkpoints]]**. |
+| `show_diff` | Present the working-tree diff from the project-open or last-diff checkpoint and, by default, record the emitted snapshot as the next incremental baseline. The model-visible result is concise text; with `uiWidgets: true`, compatible hosts receive the bounded complete diff payload in component-only result `_meta` for an interactive diff card, not model context. With `uiWidgets: false`, patch generation/widget metadata are skipped but checkpoint behavior remains. See **[[Diff Checkpoints]]**. |
 | `git_push` | Push commits to a remote. |
 | `git_commit` | Create a commit, optionally staging all tracked changes. |
 | `git_log` | Show recent commit history. |
@@ -51,7 +51,7 @@ Codex's dotted names are flattened to underscores because MCP tool names must ma
 | `get_environment` | Report the OS, the shell `exec_command` uses, the work directory, and what the policy allows. |
 | `get_project_doc` | Read the project's `AGENTS.md` instructions. |
 | `check_for_updates` | Force a fresh bounded latest-release check for the setup app. This private app-only tool bypasses the normal latest-version cache and is intentionally hidden from the model. |
-| `self_update` | After an explicit user request, download and verify the latest Codexify release and schedule a detached executable replacement; service-supervised updates stop/restart the service after the tool response is delivered. Requires `confirm=true`. After Codexify restarts, refresh the Codexify connector from ChatGPT Settings so its tool schema is reloaded. |
+| `self_update` | After an explicit user request, download and verify the latest Codexify release and schedule a detached executable replacement; service-supervised updates stop/restart the service after the tool response is delivered. Requires `confirm=true`. After Codexify restarts, refresh the Codexify connector from ChatGPT Settings so its tool schema is reloaded. With `uiWidgets: false`, no updater component/component-only changelog payload is emitted; use `codexify service logs -f` for progress. |
 | `remember` | Create one durable note under a new short key; it refuses to overwrite an existing key. |
 | `update_memory_note` | Replace one existing durable note without creating a missing key. |
 | `forget_memory_note` | Delete one existing durable note. |
@@ -95,7 +95,7 @@ The default comes from `$SHELL` on every platform — so starting the server fro
 
 ## Structured output
 
-Every tool that advertises an `outputSchema` also returns matching `structuredContent`. `exec_command`/`write_stdin` return Codex's unified-exec object; `import_host_file` returns destination + byte count + SHA-256 receipt; `export_host_file` returns its immutable-snapshot receipt plus a standard MCP `resource_link`; `clock_curr_time` returns `{ current_time }`; `get_environment` returns the environment object; `get_project_doc` returns `{ files, content }`; `skills_list` returns `{ skills, content }`. The rest return `{ content: <text> }`. `show_diff` is the deliberate exception: it advertises **no** output schema, keeping its diff payload in component-only result `_meta` rather than model-visible `structuredContent`.
+Every tool that advertises an `outputSchema` also returns matching `structuredContent`. `exec_command`/`write_stdin` return Codex's unified-exec object; `import_host_file` returns destination + byte count + SHA-256 receipt; `export_host_file` returns its immutable-snapshot receipt plus a standard MCP `resource_link`; `clock_curr_time` returns `{ current_time }`; `get_environment` returns the environment object; `get_project_doc` returns `{ files, content }`; `skills_list` returns `{ skills, content }`. The rest return `{ content: <text> }`. `show_diff` is the deliberate exception: it advertises **no** output schema; with `uiWidgets: true` its diff payload lives in component-only result `_meta` rather than model-visible `structuredContent`, while `uiWidgets: false` omits that payload entirely.
 
 For MCP protocol version 2026-07-28 and newer, cacheable tool, prompt, resource, resource-template, and resource-read responses receive private, immediately stale defaults (`ttlMs: 0`) when those hints are absent. Older clients retain their legacy wire shapes. Bridged resource reads preserve upstream cache hints when provided and remain capability-bounded.
 
