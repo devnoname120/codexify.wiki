@@ -37,7 +37,7 @@ Upstream MCP servers:
 
 ## A command was rejected
 
-`run_command` only runs `allowedCommands`; `exec_command` also allows `exec.extraAllowedCommands`. The allowlist is checked at **every** command position, and command substitution (`$(...)`, backticks) is rejected outright. Add the binary to the right list, or set `exec.mode: "unrestricted"` if you fully trust the caller. See **[[Security Model]]**.
+`exec_command` is unrestricted by default. When `exec.mode` is `"allowlist"`, every command position must appear in the complete `exec.extraAllowedCommands` list, and command substitution (`$(...)`, backticks) is rejected outright. Add the executable there or return to unrestricted mode only if you trust the caller. The removed `run_command`/`allowedCommands` surface does not affect current execution. See **[[Security Model]]**.
 
 ## Output looks cut off
 
@@ -55,12 +55,13 @@ The shell is picked by name from `$SHELL` (not the host platform). Starting from
 
 ## A new chat "forgot" everything
 
-- **Task state persists** in `~/.codexify/projects/<name>-<hash>/memory.json` — a new chat picks it up via `instructions`, or one `recall`. If `memory.enabled` is `false`, nothing is saved.
-- **Multi-project bindings** live in `~/.codexify/conversation-projects/`. A conversation can't switch projects — start a new chat. A stale/missing project fails closed. Delete the binding file to clear it.
+- **Task state persists** in `~/.codexify/projects/<name>-<hash>/memory.json`. Single-project chats receive it through `instructions`; multi-project chats receive it after selecting or resuming the same absolute workspace and calling `get_agent_brief`/`recall`. If `memory.enabled` is `false`, nothing is saved.
+- **Multi-project bindings** live in `~/.codexify/conversation-projects/`. A conversation cannot switch projects. To continue the exact current workspace in a new ChatGPT conversation, use the setup app's continuation prompt and its exact `resumePath`; choosing the source project normally may create a different worktree and therefore a different memory namespace. A stale/missing workspace fails closed. Delete the binding file only when you intentionally want to clear it.
+- **Conversation context is separate.** `resumePath` preserves files, index state, HEAD, and project-root-keyed memory, but not chat messages, resident process handles, or the previous conversation's diff checkpoints. Save a `continuation-handoff` note first when the task context matters.
 
 ## Two chats are colliding on the same repo
 
-That's what **worktrees** are for. In multi-project mode with `mode: auto`, the second chat gets its own managed worktree. If you set `mode: never`, they share the checkout. See **[[Worktree Isolation]]**.
+For independent work, use **worktrees**. In multi-project mode with `mode: auto`, a later ordinary binding gets its own managed worktree; `createWorktree: true/false` can override one selection. If you set `mode: never`, force `createWorktree: false`, or continue with `resumePath`, the conversations may share a checkout. `resumePath` intentionally aliases the exact old workspace, so stop editing from the old conversation. See **[[Worktree Isolation]]**.
 
 ## The background service or self-update failed
 
@@ -74,7 +75,7 @@ codexify service logs -f
 - `codexify service enable` starts an installed service; `service install` recreates/updates its definition from the selected config.
 - `self_update` accepts only the standard `~/.codexify/bin` installation and requires `confirm=true` after an explicit update request.
 - A service-supervised successful update intentionally disconnects MCP while the detached worker swaps the executable and restarts the service.
-- After the updated server restarts, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh** so ChatGPT reloads the updated connector schema.
+- After the updated server restarts, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh** so ChatGPT reloads the updated connector schema. The existing conversation can still retain its old model-visible tool set; once setup reports the connector current but the conversation stale, continue in a new conversation.
 - With `uiWidgets: false`, `self_update` does not emit the updater component or component-only changelog payload; follow progress with `codexify service logs -f`.
 - Windows self-update requires the background service; use the release installer first if Codexify was installed another way.
 - A fixed update lock rejects overlapping updates. If an earlier updater really is no longer running, the log identifies the stale lock path and remediation.
@@ -83,7 +84,13 @@ codexify service logs -f
 
 - **Check for updates** performs a fresh release check instead of reusing the normal latest-version cache.
 - **Doctor** runs structured diagnostics asynchronously. Healthy automatic results stay hidden; warnings are summarized, failures expand into individual checks, and **Autofix** sends the findings to ChatGPT for remediation.
-- If setup says the connector schema is stale, use its row-local **Refresh** action. The app accepts a connector slug only from a same-origin `asdk_app_<slug>.web-sandbox.oaiusercontent.com` ancestor, then opens the relative `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` route through ChatGPT's link-opening API; if that sandbox identity is unavailable it falls back to `#settings/Plugins`. The app does not send a Refresh prompt to the model or mutate connector state. In Settings, select Codexify if necessary, scroll below the tool list, and click the host-side **Refresh** control.
+- Status is live, not just the setup card's creation-time snapshot. The app calls private `setup_status` after mounting, on activation/focus/page-show, and every 30 seconds while visible. It suppresses cached version actions during an in-flight or failed check; an unknown connector identity is hidden rather than mislabeled stale.
+- **Connector stale:** use the row-local **Refresh** action. The app accepts a connector slug only from a same-origin `asdk_app_<slug>.web-sandbox.oaiusercontent.com` ancestor, then opens the relative `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` route through ChatGPT's link-opening API; if that sandbox identity is unavailable it falls back to `#settings/Plugins`. Opening settings is not itself proof of refresh — the next `tools/list` records the loaded server version.
+- **Connector current, conversation stale:** the host has reloaded the connector, but this conversation cannot acquire the replacement model-visible schema. Use **Prepare handoff**, copy the continuation prompt, and start a new conversation with the same connector. Clipboard denial merely selects the prompt for manual copying.
+
+## `resumePath` failed
+
+Do not replace it with `path`, select the source checkout, clone, pull, reset, or create a worktree. `resumePath` must be the exact absolute canonical workspace from an existing valid ChatGPT binding under the same multi-project access root. It rejects relative, unrecorded, deleted, wrong-scope, malformed, and metadata-tampered paths, as well as generic transport-only clients. It also rejects a destination conversation already bound to another workspace. Repair or recover the original binding/workspace, or report that exact continuation is no longer possible; silently falling back would risk losing dirty state and loading a different memory namespace.
 
 ## Diagnosing anything else
 

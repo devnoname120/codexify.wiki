@@ -112,7 +112,9 @@ When Codexify is service-supervised, the updater waits for the tool response to 
 codexify service logs -f
 ```
 
-After Codexify restarts, refresh the connector schema in ChatGPT: open **Settings**, select the **Codexify** connector, scroll to the bottom of its tool list, and click **Refresh**. This makes ChatGPT reload the tools exposed by the updated server.
+With `uiWidgets: true`, `self_update` uses the built-in MCP App resource `ui://codexify/self-update/v1/mcp-app.html`; its private `self_update_status` helper reads the durable phase record after reconnect/restart. With widgets disabled, the update authority is unchanged and the service log is the progress surface.
+
+After Codexify restarts, refresh the connector schema in ChatGPT: open **Settings**, select the **Codexify** connector, scroll to the bottom of its tool list, and click **Refresh**. This makes ChatGPT reload the tools exposed by the updated server. The old conversation may still retain its previous model-visible schema; when the setup app reports that the connector is current but the conversation is stale, use its handoff/continuation flow to start a new conversation on the same workspace.
 
 Self-update refuses source-tree and nonstandard executable locations. On Windows it additionally requires Codexify to be running under the background service because the running executable cannot be replaced in place. A foreground Unix installation can replace the on-disk binary, but the already-running process continues using the old version until restarted.
 
@@ -126,6 +128,9 @@ Codexify never writes into the project you point it at. Its own state lives unde
 | `~/.codexify/openai-tunnel/credentials/` | Per-tunnel runtime key files written by `quickstart` (Unix: mode `0700`/`0600`) |
 | `~/.codexify/projects/<name>-<hash>/memory.json` | Per-project plan and notes (see **[[Context and Memory]]**) |
 | `~/.codexify/conversation-projects/` | Per-conversation project bindings in multi-project mode |
+| `~/.codexify/connector-schemas/` | Endpoint- and caller-hashed records containing only the last Codexify version served through `tools/list`, used by the setup app to distinguish connector refresh from a stale conversation |
+| `~/.codexify/artifacts/` | Durable native exported-file capability records, private immutable snapshots, and store locks; snapshot bytes are bounded by `artifactEgress.maxSnapshotBytes` |
+| `~/.codexify/update/status/` | Durable detached self-update phase records read by the updater app across service restart |
 | `~/.codexify/logs/codexify.log` | Rotating background-service and self-update log |
 
 It also *reads* (never rewrites) Codex's own config at `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`) to discover MCP servers and, in multi-project mode, project candidates.

@@ -101,7 +101,7 @@ OAuth login/credential persistence is **not** implemented — an OAuth-protected
 
 `resource_link` results work in **direct, gateway, and catalog** modes. Codexify does not expose the upstream URI downstream. Instead it returns a short-lived random `codexify://upstream-resource/...` capability tied to the exact upstream peer and resource URI. When the connector later calls `resources/read`, Codexify forwards that read over the existing authenticated upstream MCP transport, propagates cancellation, applies the upstream tool timeout, enforces `artifactEgress.maxFileBytes`, and rewrites returned `ResourceContents.uri` fields back to the opaque Codexify capability.
 
-These mappings use `artifactEgress.referenceTtlMs` and `maxReferences`; unlike native `export_host_file` snapshots, upstream resources are fetched on demand and do **not** consume `artifactEgress.maxCachedBytes`. Setting `artifactEgress.enabled: false` disables the native export tool and makes bridged upstream resource links unavailable. Codexify does not otherwise aggregate upstream `resources/list`, resource templates, prompts, or subscriptions.
+These mappings use `artifactEgress.referenceTtlMs` and `maxReferences`; unlike native `export_host_file` records/snapshots, upstream resources are fetched on demand, do not persist across restart, and do **not** consume the native `artifactEgress.maxSnapshotBytes` disk budget. Setting `artifactEgress.enabled: false` disables the native export tool and makes bridged upstream resource links unavailable. Codexify does not otherwise aggregate upstream `resources/list`, resource templates, prompts, or subscriptions.
 
 ## The startup banner tells you everything
 

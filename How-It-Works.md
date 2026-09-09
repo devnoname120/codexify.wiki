@@ -8,7 +8,7 @@ This page traces Codexify end-to-end: how a request from ChatGPT reaches a tool 
 
 ```mermaid
 flowchart LR
-    ChatGPT["ChatGPT Web Pro"]
+    ChatGPT["ChatGPT Web\n6 Astra Pro"]
     Tunnel["OpenAI Secure MCP Tunnel"]
     Client["Official OpenAI\ntunnel-client-runtime\n(supervised)"]
     Server["Codexify\nMCP Bridge\n127.0.0.1:3000"]
@@ -54,6 +54,20 @@ Because `instructions` is rebuilt per session, editing `AGENTS.md` or adding a s
 
 > **Important:** no client is *obliged* to show `instructions` to its model, and ChatGPT Web isn't reliable about it. That's why `get_agent_brief` returns the identical string on demand. Opening a chat with *"Call get_agent_brief and follow it for the rest of this chat"* is the reliable way to onboard. See **[[Connecting to ChatGPT]]**.
 
+### Connector-schema reload tracking
+
+When an identifiable ChatGPT caller requests `tools/list`, Codexify records the exact running package version that served the schema. The record is keyed by a SHA-256-derived caller identity from `openai/subject` plus optional `openai/organization`, then scoped to the native tunnel ID or external HTTP work-directory/port endpoint. It therefore spans conversations for the same ChatGPT caller and connector while separating accounts, organizations, and Codexify endpoints. Anonymous discovery is deliberately not attributed.
+
+Only the version string is stored, under `~/.codexify/connector-schemas/<endpoint-hash>/<caller-hash>`, with private directory permissions on Unix and atomic replacement. The in-memory observation remains usable even if persistence fails. This is UI bookkeeping, not authorization.
+
+The setup app calls the private `setup_status` helper with the version embedded in that conversation's setup card. Codexify can then distinguish:
+
+- the running server, recorded connector schema, and conversation card all current;
+- a connector whose last `tools/list` version is older than the server, requiring ChatGPT's **Refresh** control; and
+- a connector already refreshed to the server version while the current conversation/card remains older, requiring a new conversation.
+
+Polling `setup_status` never counts as a schema reload; only `tools/list` does.
+
 ## 3. A tool call arrives
 
 For each tool call, the server:
@@ -61,7 +75,7 @@ For each tool call, the server:
 1. **Identifies the owner.** For ChatGPT calls carrying `_meta["openai/session"]`, work is scoped to that **hashed conversation identity** — so bindings, memory, diff checkpoints, and `exec_command` sessions survive the connector swapping transports mid-chat. Clients without that metadata fall back to a per-transport-session scope.
 2. **Resolves the active project root.** `--work-dir` in single-project mode; the conversation's selected root in multi-project mode. Until a root is bound in multi-project mode, project-scoped tools are unavailable and say why.
 3. **Guards the path.** Every filesystem tool resolves paths through a guard that rejects anything outside the active project root — after canonicalization, so `..` and symlinks can't escape.
-4. **Enforces policy.** `run_command` checks `allowedCommands`; `exec_command` checks that plus `exec.extraAllowedCommands`, at *every* command position in the string. Output is bounded per the `output` block.
+4. **Enforces policy.** `exec_command` runs unrestricted by default. When `exec.mode` is `"allowlist"`, every command position in the shell string must appear in the complete `exec.extraAllowedCommands` list; command substitution is rejected. Output is bounded per the `output` block.
 5. **Initializes diff state** (first project-scoped call). Captures the checkout as the agent first sees it, before any write — the immutable `project-open` baseline. See **[[Diff Checkpoints]]**.
 6. **Runs the tool**, bounds the result, and appends a truncation notice when it hit a cap.
 7. **Records an audit event** if `--audit` is set — hashes, timings, sizes, redacted argument shape. See **[[Audit Logging]]**.
@@ -83,6 +97,7 @@ ChatGPT's window is smaller than most real tasks, and a new chat starts blank. C
 - `remember` writes one keyed note; `recall` returns the notes plus the current plan; `update_plan` persists the plan itself.
 - State lives in `~/.codexify/projects/<name>-<hash>/memory.json`, keyed by the absolute project root — **never inside your repo**.
 - In single-project mode, the saved plan and notes are already in front of a new conversation via `instructions`. In multi-project mode they arrive from `get_agent_brief` after the project is selected.
+- In multi-project mode, a setup-card continuation can bind a new ChatGPT conversation to the exact previously recorded checkout, managed worktree, or persistent scratch root through `set_project_root.resumePath`. Because the absolute root is unchanged, the same plan/notes and dirty filesystem state remain available. Chat history, resident command sessions, and conversation-keyed diff checkpoints do not transfer.
 
 Full detail in **[[Context and Memory]]**.
 
@@ -108,7 +123,7 @@ Native and multi-project compose — you can run `--multi-project` behind the na
 4. ChatGPT calls `get_agent_brief`, receives the environment + `AGENTS.md` + any saved plan, and starts working the way Codex would.
 5. It calls `grep`, `read_file`, `apply_patch`, `exec_command` — all pinned to `~/code/myapp`, all bounded, all optionally audited.
 6. It calls `show_diff` to show you exactly what it touched, and `git_commit` / `git_push` when you approve.
-7. You close the chat. The plan and notes persist. A new chat tomorrow picks them up with one `recall`.
+7. You close the chat. The plan and notes persist. In single-project mode a new chat receives them through the brief; in multi-project mode it first selects a workspace or resumes the exact recorded one, then calls `get_agent_brief`/`recall`.
 
 ---
 

@@ -1,6 +1,6 @@
 # Codexify
 
-**Let ChatGPT Web Pro work on the code on your own machine — safely, over an outbound-only tunnel, with no public URL.**
+**Let ChatGPT Web models, including 6 Astra Pro, work on the code on your own machine — safely, over an outbound-only tunnel, with no public URL.**
 
 Codexify is a local [MCP](https://modelcontextprotocol.io) bridge server. It runs on your computer, exposes a curated set of tools (read/write files, run shell commands, git, search, patching, long-running processes, and more), and connects those tools to ChatGPT through OpenAI's native [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). ChatGPT can then act on your project the way [Codex](https://github.com/openai/codex) does — patch files in place, drive interactive processes, keep a plan across a task — while every file access stays pinned to the directory you chose.
 
@@ -41,6 +41,7 @@ This wiki is for **people who run the server** — no Rust knowledge required. I
 - **Codex's behavioural brief** so the client edits carefully instead of rewriting files or running `git reset --hard`.
 - **Bounded output** so a single tool call never floods ChatGPT's context.
 - **Persistent plan and notes** that survive a new chat or a server restart.
+- **Exact-workspace continuation** that can hand a dirty checkout, managed worktree, or projectless scratch workspace to a new ChatGPT conversation without cloning or resetting it.
 - **Provider-agnostic project cloning** in multi-project mode for HTTPS/SSH `.git` URLs, with exact GitHub branch/PR/commit selection.
 - **MCP resource proxying** so downloadable resources returned by bridged servers work through short-lived Codexify capabilities without exposing upstream URIs.
 - **Codex and Claude plugin skills** folded into the same progressive skill catalogue.

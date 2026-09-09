@@ -104,7 +104,7 @@ Point the server at a common parent directory and enable multi-project mode:
 codexify --work-dir /path/to/projects --multi-project
 ```
 
-Now `--work-dir` is an *access root*, and each ChatGPT conversation picks its own project beneath it with `set_project_root` / `list_projects`. Full details in **[[Multi-Project Mode]]**.
+Now `--work-dir` is an *access root*, and each ChatGPT conversation picks a project or private scratch workspace through the setup app or `set_project_root` / `list_projects`. The app's worktree checkbox overrides placement for that selection without changing configuration. Full details, including exact-workspace continuation into a new conversation, are in **[[Multi-Project Mode]]**.
 
 ---
 

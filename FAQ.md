@@ -5,7 +5,7 @@ Short answers to common questions. Each links to the page with the full story.
 ---
 
 **What is Codexify, in one sentence?**
-A local MCP bridge server that lets ChatGPT Web Pro call tools on your machine — read/write files, run commands, git, search, patch, drive processes — pinned to a directory you choose, over an outbound-only tunnel with no public URL. See **[[Home]]**.
+A local MCP bridge server that lets ChatGPT Web models, including 6 Astra Pro, call tools on your machine — read/write files, run commands, git, search, patch, drive processes — pinned to a directory you choose, over an outbound-only tunnel with no public URL. See **[[Home]]**.
 
 **Do I need to know Rust?**
 No. You run a prebuilt binary and edit a JSON config. Rust only matters if you build from source. See **[[Installation]]**.
@@ -14,13 +14,16 @@ No. You run a prebuilt binary and edit a JSON config. Rust only matters if you b
 Not in native tunnel mode — it binds `127.0.0.1` and the tunnel client dials *out* to OpenAI. Only the legacy/external mode binds `0.0.0.0:3000`, and that must sit behind your own authenticated proxy. See **[[How It Works]]** and **[[Security Model]]**.
 
 **Is it safe to point at any folder?**
-Treat everything in the work directory (and, in multi-project mode, the whole access-root subtree) as read/write reachable by whoever can use the connector. The command allowlist is a guardrail against accidents, not a sandbox. **Don't point it at directories you don't trust the model with.** See **[[Security Model]]**.
+Treat everything in the work directory (and, in multi-project mode, the whole access-root subtree) as read/write reachable by whoever can use the connector. `exec_command` is unrestricted by default; its optional allowlist mode is only a guardrail against accidents, not a sandbox. **Don't point it at directories you don't trust the model with.** See **[[Security Model]]**.
 
 **How many tools does ChatGPT get?**
-33 in default single-project mode and 35 in multi-project mode. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the `setup` gate. The count includes private app-only diagnostics such as `check_for_updates`; bridged MCP exposure can add more tools. See **[[Tools Reference]]**.
+34 in default single-project mode and 36 in multi-project mode. Four are private app-only helpers: `check_for_updates`, `setup_status`, `doctor`, and `self_update_status`, leaving 30 and 32 model-visible tools respectively. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the model-visible `setup` gate. Bridged MCP exposure can add more tools. See **[[Tools Reference]]**.
 
 **Why does my chat "forget" the plan between sessions?**
 It shouldn't — task state persists in `~/.codexify/projects/…/memory.json` and returns via `instructions` or one `recall`. If it truly forgets, `memory.enabled` may be `false`, or you're in a brand-new multi-project chat that hasn't selected its project yet. See **[[Context and Memory]]**.
+
+**Can I continue a long task in a new ChatGPT conversation without losing a dirty workspace?**
+Yes. Once the connector has been refreshed but the current conversation still uses the older schema, the setup app offers **Prepare handoff** and a copyable continuation prompt. The new conversation calls `set_project_root` with the exact `resumePath`, then `get_agent_brief` and `recall`. This reuses the recorded checkout, managed worktree, or scratch workspace unchanged; it does not transfer chat history, running command sessions, or the old conversation's diff cursor. See **[[Connecting to ChatGPT]]** and **[[Context and Memory]]**.
 
 **Why is the model rewriting files instead of patching them?**
 It didn't read the agent brief. Open the chat with *"Call get_agent_brief and follow it for the rest of this chat."* The brief carries Codex's editing constraints (`apply_patch` over rewrites, dirty-worktree rules, etc.). See **[[Connecting to ChatGPT]]**.

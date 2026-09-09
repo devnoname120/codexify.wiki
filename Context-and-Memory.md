@@ -12,7 +12,7 @@ Model-visible tool results are bounded by `output.maxToolOutputTokens` (10,000 a
 (showing lines 1-1000 of 4820 — call again with offset=1000 for the rest)
 ```
 
-That line matters as much as the cap. Silent truncation reads as "that was the whole file", which is worse than no cap at all. `read_file` has a **byte** ceiling as well as a line one, because a minified bundle is a single line several megabytes long that a line cap alone would hand back in full. `grep` separately bounds match count, context, and individual long lines; `exec_command` / `write_stdin` clamp caller-requested output budgets to server policy; `run_command` drains stdout/stderr through bounded head/tail buffers. The caps live in the `output` block — see **[[Configuration]]**.
+That line matters as much as the cap. Silent truncation reads as "that was the whole file", which is worse than no cap at all. `read_file` has a **byte** ceiling as well as a line one, because a minified bundle is a single line several megabytes long that a line cap alone would hand back in full. `grep` separately bounds match count, context, and individual long lines; `exec_command` / `write_stdin` clamp caller-requested output budgets to server policy. The caps live in the `output` block — see **[[Configuration]]**.
 
 ## Keep what would be expensive to rediscover
 
@@ -32,7 +32,7 @@ Task state lives in:
 ~/.codexify/projects/<name>-<hash>/memory.json
 ```
 
-keyed by the **absolute active project root**. Nothing is written into the repository you pointed the server at, and two checkouts of the same repo do not share notes. Multi-project conversations share task state only when they select the same canonical project root.
+keyed by the **absolute active project root**. Nothing is written into the repository you pointed the server at, and two checkouts of the same repo do not share notes. Multi-project conversations share task state only when they select — or explicitly resume — the same canonical workspace root.
 
 Configure it with the `memory` block:
 
@@ -50,14 +50,36 @@ Separate from task state, project bindings live under:
 ~/.codexify/conversation-projects/<access-root-hash>/<conversation-hash>.json
 ```
 
-The raw `openai/session` value is never written — only its SHA-256-derived key is used as the filename. Each small record holds the canonical access root and selected project root. Delete this directory to forget all conversation bindings. A missing or stale project **fails closed** rather than silently rebinding the conversation elsewhere. Bindings stay enabled even when `memory.enabled` is `false`.
+The raw `openai/session` value is never written — only its SHA-256-derived key is used as the filename. Each small record holds the canonical access root and selected project/worktree root, or the persistent scratch marker. Delete this directory to forget all conversation bindings. A missing or stale project **fails closed** rather than silently rebinding the conversation elsewhere. Bindings stay enabled even when `memory.enabled` is `false`.
 
 ## How saved state reaches a new chat
 
 - **Single-project mode:** `instructions` is rebuilt for every MCP session, so a new conversation opens with the saved plan and notes already in front of it, under a `## Saved state` heading between the environment and `AGENTS.md`.
-- **Multi-project mode:** initialize-time instructions stay project-neutral (the conversation identifier arrives on tool calls, after `initialize`). Calling `get_agent_brief` restores an existing project or projectless scratch binding automatically; for a new conversation it says `set_project_root` is required. After binding, `get_agent_brief` returns the environment, saved state, skills, and `AGENTS.md` instructions for the selected project or private scratch workspace.
+- **Multi-project mode:** initialize-time instructions stay project-neutral (the conversation identifier arrives on tool calls, after `initialize`). Calling `get_agent_brief` restores an existing project or projectless scratch binding automatically; for a new conversation it says `set_project_root` is required. After an ordinary selection or exact `resumePath` continuation, `get_agent_brief` returns the environment, saved state, skills, and `AGENTS.md` instructions for that active project/worktree or private scratch workspace.
 
 If the client ignores `instructions`, one `recall` gets the same saved state after selection.
+
+## Continue the same workspace in a new conversation
+
+When ChatGPT has refreshed the connector but the current conversation still carries an older tool schema, the setup app exposes **Prepare handoff** and a copyable continuation prompt.
+
+**Prepare handoff** asks the current assistant to call `recall`, update the persistent plan, and create or replace a note named `continuation-handoff`. The prompt requests the task goal, constraints, completed work, exact workspace, changed files, commits, verification, pending work, and next steps, while excluding credentials, connector setup refs, and raw conversation IDs. This is not an automatic snapshot: the assistant must successfully invoke the memory tools, and the action deliberately does not commit, push, or continue implementation. If project memory is unavailable, it requests a self-contained handoff summary to paste alongside the copied prompt.
+
+The copied prompt tells a new ChatGPT conversation to complete normal connector authorization, then bind the exact existing workspace before any ordinary selection:
+
+```json
+{ "resumePath": "/absolute/path/to/the/existing/workspace" }
+```
+
+On success, both conversations resolve to the same absolute root, so the new one receives the same memory namespace and sees every staged, unstaged, and untracked file already there. It then calls `get_agent_brief` and `recall` to recover the saved plan and handoff note.
+
+What does **not** move with the workspace:
+
+- ChatGPT message history and model context;
+- resident `exec_command` process handles, which are in memory and owned by the original conversation identity; and
+- diff checkpoints, which are namespaced by conversation/project pair, so the new conversation establishes its own `project-open` and `last-diff` baselines.
+
+The original conversation binding remains valid. Treat continuation as a transfer of responsibility, not a concurrency mechanism: do not keep editing the same tree from both conversations. If `resumePath` validation fails, stop and repair the saved workspace/binding rather than choosing another checkout and thereby landing in a different memory namespace.
 
 ## The division of labour
 

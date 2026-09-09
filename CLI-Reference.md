@@ -1,6 +1,6 @@
 # CLI Reference
 
-Everything Codexify accepts on the command line. The public command groups are `quickstart`, `projects list`, and `service …`, plus the default (no subcommand) **server mode** that runs the MCP bridge directly.
+Everything Codexify accepts on the command line. The public commands are `doctor`, `quickstart`, `projects list`, and `service …`, plus the default (no subcommand) **server mode** that runs the MCP bridge directly.
 
 > **Precedence:** CLI flags always override values from `codexify.config.json`. A missing config file is tolerated; built-in defaults are used and the startup banner says so.
 
@@ -28,8 +28,13 @@ codexify --work-dir /path/to/your/project
 | `--config <PATH>` | No | `CODEXIFY_CONFIG`, then `~/.codexify/codexify.config.json` | Explicit config file path (highest priority). Relative paths resolve from the startup directory; tolerated if missing. See **config discovery** below. |
 | `--codex-cli` | No | Auto when available | *Require* successful Codex CLI-backed MCP discovery. Without it, a discovery failure is only a warning and direct `config.toml` parsing remains the fallback. |
 | `-v`, `--verbose` | No | Info logs | Enable debug diagnostics; repeat (`-vv`) for trace. `--log-tool-calls` is an alias. See **[[Audit Logging]]**. |
+| `--log-tool-payloads [MODE]` | No | `off`; bare flag means `all` | Log bounded, redacted tool payload previews through tracing. `MODE` is `off`, `requests`, `responses`, or `all`. Applies to native and bridged tools. |
+| `--tool-log-level <LEVEL>` | No | `info` | Severity for tool lifecycle/payload events: `trace`, `debug`, `info`, `warn`, or `error`. |
+| `--tool-log-max-request-bytes <BYTES>` | No | `2048` | Request-preview byte budget; accepted range `64`–`65536`. |
+| `--tool-log-max-response-bytes <BYTES>` | No | `4096` | Response-preview byte budget; accepted range `64`–`65536`. |
+| `--tool-log-redact-env <NAME>` | No | — | Redact the current value of an environment variable from payload previews. Repeatable; values merge with config. |
 | `--audit <FILE>` | No | Disabled | Append privacy-preserving tool-activity events to a JSONL file. `--audit-log` is an alias. |
-| `--audit-command-preview` | No | Disabled | Add bounded, redacted previews of `exec_command`/`run_command` to the audit log. |
+| `--audit-command-preview` | No | Disabled | Add bounded, redacted previews of `exec_command` to the audit log. |
 | `--audit-redact-env <NAME>` | No | — | Redact the current value of an env var from command previews. Repeatable. |
 | `--openai-tunnel-id <ID>` | No | — | Existing OpenAI Secure MCP Tunnel ID; enables native tunnel mode. |
 | `--openai-tunnel-api-key-ref <REF>` | No | `env:CONTROL_PLANE_API_KEY` | Runtime key reference: `env:NAME` or `file:/path`. Literal keys are rejected. |
@@ -73,6 +78,8 @@ The default tracing level is `info`.
   RUST_LOG=codexify=trace,rmcp=warn codexify --work-dir ~/code/myapp
   ```
 
+Payload logging is a separate opt-in from verbosity. It records bounded, redacted request/response previews and remains sensitive operational data; use `--log-tool-payloads` only when ordinary lifecycle diagnostics are insufficient. See **[[Audit Logging]]**.
+
 ---
 
 ## `codexify quickstart`
@@ -91,6 +98,23 @@ codexify quickstart --config ~/servers/codexify.config.json --work-dir ~/code/my
 
 ---
 
+## `codexify doctor`
+
+Run deterministic, read-only diagnostics against the selected installation/configuration without starting the MCP server or changing anything.
+
+```bash
+codexify doctor
+codexify doctor --json
+```
+
+| Flag | Default | What it does |
+|------|---------|--------------|
+| `--json` | Off | Emit one stable machine-readable JSON document instead of the human report. |
+
+The setup app's private `doctor` helper invokes the same diagnostic engine asynchronously and can hand warnings/failures back to ChatGPT through **Autofix**.
+
+---
+
 ## `codexify projects list`
 
 A **local diagnostic** for the project catalogue used in multi-project mode. It does **not** start the HTTP server, the tunnel, or any bridged MCP children — it just prints what would be selectable.
@@ -104,9 +128,9 @@ codexify projects list --work-dir /path/to/projects --show-skipped
 
 | Flag | Default | What it does |
 |------|---------|--------------|
-| `--work-dir <DIR>` | — (required) | The access root whose catalogue to enumerate. |
+| `--work-dir <DIR>` | `workDir` | The access root whose catalogue to enumerate. Required only when the selected config does not set `workDir`. |
 | `--query <TEXT>` | — | Filter candidates by name, alias, description, or relative selector. |
-| `--limit <N>` | Max project limit | Cap the number of results. |
+| `--limit <N>` | `200` | Cap the number of results; accepted range `1`–`200`. |
 | `--json` | Off | Emit machine-readable JSON. |
 | `--show-skipped` | Off | Also print paths rejected as missing, untrusted, or outside the access root, plus merged duplicates. |
 
@@ -134,5 +158,6 @@ The release installers register a per-user service. These commands manage it dir
 ## See also
 
 - **[[Configuration]]** — the `codexify.config.json` equivalents of these flags, and everything that has no flag.
-- **[[Security Model]]** — what `--work-dir`, `--api-key`, and the allowlists actually bound.
+- **[[Security Model]]** — what `--work-dir`, `--api-key`, and the optional `exec_command` allowlist actually bound.
 - **[[Connecting to ChatGPT]]** — the `--openai-tunnel-*` flags in context.
+- **[[Audit Logging]]** — ordinary diagnostics, opt-in payload previews, and the separate audit JSONL stream.

@@ -14,12 +14,13 @@ One static `codexify.config.json` is still read once at startup; selection chang
 
 ## How a conversation binds
 
-Each conversation chooses a workspace **exactly once**, through `set_project_root`: either a project or a private scratch workspace. When the exact project path isn't known, `list_projects` provides a search step first. The `setup` app presents the same choices as a searchable project picker, with **Chat without a project** fixed above the project results.
+Each conversation binds a workspace **exactly once** through `set_project_root`. An ordinary new binding selects either a project (`path`) or a private scratch workspace (`withoutProject: true`); a continuation binding instead reuses an exact previously recorded workspace (`resumePath`). When the intended new project isn't known, `list_projects` provides a search step first. The `setup` app presents the ordinary choices as a searchable picker, with **Chat without a project** first and a worktree checkbox before the project results.
 
-- **Path rules.** The path is relative to the access root or absolute, but its canonical target must be an existing directory *inside* that root. Traversal (`..`) and symlink escapes are rejected *after* canonicalization, so a link pointing outside can't smuggle a selection past the check.
-- **Git repository URLs.** `path` may instead be a provider-agnostic HTTPS or SSH clone URL ending in `.git`, including GitLab and SCP-style SSH forms such as `git@gitlab.com:group/repository.git`. GitHub additionally accepts repository-root URLs without `.git` plus HTTPS branch (`/tree/<branch>`), pull-request (`/pull/<number>`), and full-40-hex commit (`/commit/<sha>`) URLs. Codexify reuses exactly one matching local checkout when possible, otherwise it clones into `projectCloneDir` / `--project-clone-dir` (default: the access root). Provider-agnostic URLs select the repository's default checkout. Targeted GitHub URLs fetch the exact branch/PR/commit; when an existing source checkout is on another commit, Codexify leaves it untouched and binds a detached managed worktree at the requested target. Credential-bearing HTTPS URLs, query strings/fragments, `file://`, plain HTTP, `git://`, and other arbitrary transports are rejected.
+- **Ordinary path rules.** `path` is relative to the access root or absolute, but its canonical target must be an existing directory *inside* that root. Traversal (`..`) and symlink escapes are rejected *after* canonicalization, so a link pointing outside can't smuggle a selection past the check.
+- **Git repository URLs.** `path` may instead be a provider-agnostic HTTPS or SSH clone URL ending in `.git`, including GitLab and SCP-style SSH forms such as `git@gitlab.com:group/repository.git`. GitHub additionally accepts repository-root URLs without `.git` plus HTTPS branch (`/tree/<branch>`), pull-request (`/pull/<number>`), and full-40-hex commit (`/commit/<sha>`) URLs. Codexify reuses exactly one matching local checkout when possible, otherwise it clones into `projectCloneDir` / `--project-clone-dir` (default: the access root). Provider-agnostic URLs select the repository's default checkout. Targeted GitHub URLs fetch the exact branch/PR/commit; when an existing source checkout is on another commit, Codexify leaves it untouched and normally binds a detached managed worktree at the requested target. If `createWorktree: false` or mode `never` forbids that worktree, selection succeeds only when the source checkout is already at the exact target. Credential-bearing HTTPS URLs, query strings/fragments, `file://`, plain HTTP, `git://`, and other arbitrary transports are rejected.
 - **Binding scope.** The binding belongs to the **ChatGPT conversation**, keyed from `_meta["openai/session"]` (hashed, never stored raw). Simultaneous chats can hold different projects, and a later turn recovers its own root after MCP reconnects or a server restart. A client with no ChatGPT conversation metadata falls back to a binding that lasts only the current MCP transport session.
-- **No switching.** A conversation cannot switch roots once bound — start another chat for another project. Re-selecting the same canonical path is idempotent.
+- **Per-selection worktree override.** A `path` request may add `createWorktree: true` to force a managed worktree or `false` to force the source checkout. Omitting it applies `worktrees.mode`. The override affects only that binding and never rewrites configuration. Repeating an immutable binding with a conflicting placement request is rejected.
+- **No switching.** A conversation cannot switch roots once bound — start another chat for another project. Re-selecting the same canonical workspace and placement is idempotent.
 - **Before selection.** Project-scoped tools are unavailable and say why. `list_projects` and `set_project_root` are the two project-independent tools present for this workflow.
 
 ### Chat without a project
@@ -32,6 +33,23 @@ Pass `withoutProject: true` to `set_project_root`, or choose **Chat without a pr
 - The scratch choice is immutable, just like a project binding. Start a new chat to choose a project later.
 
 After either choice, call `get_agent_brief` before using workspace-scoped tools. `set_project_root` reports the active scratch path, or both the active managed worktree and source checkout when they differ.
+
+### Resume an existing workspace in a new conversation
+
+`resumePath` is reserved for a continuation prompt produced from an older-schema ChatGPT conversation. It must be the exact absolute active path of a workspace already present in Codexify's saved bindings under the same access root, and it cannot be combined with `path`, `withoutProject`, or `createWorktree`:
+
+```json
+{ "resumePath": "/absolute/path/to/the/existing/workspace" }
+```
+
+Call it before any ordinary project selection. Codexify canonicalizes the path, locks the destination conversation's binding, and accepts only one of these previously validated targets:
+
+- the exact project root from an existing project binding, retaining whether it is a direct checkout or managed worktree and its source/worktree metadata; or
+- the exact persistent scratch root from an existing ChatGPT scratch marker in the same access-root namespace.
+
+This is intentionally not ordinary access-root selection. A recorded managed worktree or scratch root may live outside the access root, but an arbitrary outside path cannot be resumed. Resumption never clones, fetches, pulls, creates a worktree, runs a worktree setup script, resets, or switches branches. Relative, unrecorded, missing, deleted, wrong-scope, malformed, or tampered targets fail without binding anything; the caller must not fall back to `path` or allocate a replacement workspace. Transport-scoped clients cannot resume because they lack stable ChatGPT conversation metadata.
+
+Resumption preserves the filesystem and project-root-keyed memory exactly, including staged, unstaged, and untracked changes. It does not transfer conversation messages, in-memory command sessions, or conversation-keyed diff checkpoints. The original binding remains valid, so the two conversations must not edit the shared workspace concurrently. Repeating the same resume in the destination conversation is idempotent; trying to resume a different workspace into an already-bound conversation is rejected.
 
 ## The project catalogue
 
@@ -75,14 +93,14 @@ Git URL selection is separate from catalogue listing. Before cloning, Codexify c
 
 ## Per-conversation isolation
 
-- **Worktrees.** With the default worktree mode, the first conversation selecting a Git project uses the source checkout directly; a second conversation gets a detached managed worktree so concurrent chats never edit the same tree. See **[[Worktree Isolation]]**.
+- **Worktrees.** With the default worktree mode, the first ordinary conversation selecting a Git project uses the source checkout directly; a second ordinary selection gets a detached managed worktree. Explicit `createWorktree` overrides this placement. A `resumePath` continuation deliberately reuses the recorded tree and therefore must not run concurrently with its source conversation. See **[[Worktree Isolation]]**.
 - **Scratch workspaces.** Projectless chats do not create or reuse Git worktrees. Their private scratch roots have the conversation or transport lifetime described above.
 - **Saved state.** With an explicit `memory.dir`, each selected project gets its own hashed child directory. Conversation bindings stay enabled even when `memory.enabled` is `false`. See **[[Context and Memory]]**.
 - **Diff checkpoints.** Namespaced per conversation/project pair. See **[[Diff Checkpoints]]**.
 
 ## Managing bindings
 
-To clear a stray binding, delete its file under `~/.codexify/conversation-projects/`. There is no tool to re-point an already-bound conversation. A managed worktree stays referenced while its binding exists; startup cleanup skips referenced or dirty worktrees and only removes older clean, unreferenced entries beyond `keepCount`.
+To clear a stray binding, delete its file under `~/.codexify/conversation-projects/`. There is no tool to re-point an already-bound conversation; `resumePath` only creates a new conversation binding to an exact workspace already authorized by another saved binding. A managed worktree stays referenced while any binding exists; startup cleanup skips referenced or dirty worktrees and only removes older clean, unreferenced entries beyond `keepCount`.
 
 ## Inspecting the catalogue without starting a server
 
@@ -99,7 +117,7 @@ codexify projects list --work-dir /path/to/projects --show-skipped
 
 ## Security note
 
-Multi-project selection isolates Codexify's structured tools and per-conversation state — **it is not an OS sandbox.** The *entire access-root subtree is intentionally selectable* by a new conversation, so treat the whole subtree as sensitive. See **[[Security Model]]**.
+Multi-project selection isolates Codexify's structured tools and per-conversation state — **it is not an OS sandbox.** The *entire access-root subtree is intentionally selectable* by a new conversation, and `resumePath` can alias an exact previously authorized managed worktree or scratch path outside it. Treat every reachable workspace as sensitive. See **[[Security Model]]**.
 
 ---
 
