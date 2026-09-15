@@ -2,7 +2,7 @@
 
 **Let ChatGPT Web models, including 6 Astra Pro, work on the code on your own machine — safely, over an outbound-only tunnel, with no public URL.**
 
-Codexify is a local [MCP](https://modelcontextprotocol.io) bridge server. It runs on your computer, exposes a curated set of tools (read/write files, run shell commands, git, search, patching, long-running processes, and more), and connects those tools to ChatGPT through OpenAI's native [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). ChatGPT can then act on your project the way [Codex](https://github.com/openai/codex) does — patch files in place, drive interactive processes, keep a plan across a task — while every file access stays pinned to the directory you chose.
+Codexify is a local [MCP](https://modelcontextprotocol.io) bridge server. It runs on your computer, exposes a curated set of tools (read/write files, run shell commands, git, search, patching, long-running processes, and more), and connects those tools to ChatGPT through OpenAI's native [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). ChatGPT can then act on your project the way [Codex](https://github.com/openai/codex) does — patch files in place, drive interactive processes, and keep a plan across a task. Structured filesystem tools stay pinned to the selected workspace; shell execution is deliberately unrestricted and has the service account's full authority.
 
 This wiki is for **people who run the server** — no Rust knowledge required. It takes you from installation, through every command-line argument, to exactly what happens on each tool call.
 
@@ -50,7 +50,7 @@ This wiki is for **people who run the server** — no Rust knowledge required. I
 
 ## One-line mental model
 
-> You point Codexify at a directory. ChatGPT gets a set of tools locked to that directory. Every tool call runs on your machine, as your user, inside the boundary you set — and you can watch, bound, and audit all of it.
+> You point Codexify at a directory. Structured tools use that workspace boundary, while shell commands run unrestricted as the service account. Every call runs on your machine, and you can inspect, bound, and audit its activity.
 
 Read **[[Security Model]]** before pointing it at anything sensitive.
 

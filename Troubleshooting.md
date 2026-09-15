@@ -35,9 +35,9 @@ Upstream MCP servers:
 - Legacy SSE/WebSocket transports are rejected explicitly.
 - Missing plugin-provided servers? The CLI discovery step may have failed — the banner warns. Pass `--codex-cli` to make it mandatory, or set `codexMcp.useCli`.
 
-## A command was rejected
+## A command failed before starting
 
-`exec_command` is unrestricted by default. When `exec.mode` is `"allowlist"`, every command position must appear in the complete `exec.extraAllowedCommands` list, and command substitution (`$(...)`, backticks) is rejected outright. Add the executable there or return to unrestricted mode only if you trust the caller. The removed `run_command`/`allowedCommands` surface does not affect current execution. See **[[Security Model]]**.
+`exec_command` has no command allowlist or shell-token filter. Check that `cmd` is non-empty, the requested `workdir` stays inside the active project or scratch root, the selected shell exists, and the concurrent-session limit has not been reached. See **[[Security Model]]**.
 
 ## Output looks cut off
 

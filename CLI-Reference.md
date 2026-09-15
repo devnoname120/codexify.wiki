@@ -158,6 +158,6 @@ The release installers register a per-user service. These commands manage it dir
 ## See also
 
 - **[[Configuration]]** — the `codexify.config.json` equivalents of these flags, and everything that has no flag.
-- **[[Security Model]]** — what `--work-dir`, `--api-key`, and the optional `exec_command` allowlist actually bound.
+- **[[Security Model]]** — what `--work-dir` and `--api-key` bound, and why unrestricted `exec_command` is not a sandbox.
 - **[[Connecting to ChatGPT]]** — the `--openai-tunnel-*` flags in context.
 - **[[Audit Logging]]** — ordinary diagnostics, opt-in payload previews, and the separate audit JSONL stream.

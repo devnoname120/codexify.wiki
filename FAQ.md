@@ -14,7 +14,7 @@ No. You run a prebuilt binary and edit a JSON config. Rust only matters if you b
 Not in native tunnel mode — it binds `127.0.0.1` and the tunnel client dials *out* to OpenAI. Only the legacy/external mode binds `0.0.0.0:3000`, and that must sit behind your own authenticated proxy. See **[[How It Works]]** and **[[Security Model]]**.
 
 **Is it safe to point at any folder?**
-Treat everything in the work directory (and, in multi-project mode, the whole access-root subtree) as read/write reachable by whoever can use the connector. `exec_command` is unrestricted by default; its optional allowlist mode is only a guardrail against accidents, not a sandbox. **Don't point it at directories you don't trust the model with.** See **[[Security Model]]**.
+Treat everything the service account can access as reachable by whoever can use the connector. `exec_command` is always unrestricted and has no command allowlist or operating-system sandbox. **Don't run it as an account with access you do not intend to expose.** See **[[Security Model]]**.
 
 **How many tools does ChatGPT get?**
 34 in default single-project mode and 36 in multi-project mode. Four are private app-only helpers: `check_for_updates`, `setup_status`, `doctor`, and `self_update_status`, leaving 30 and 32 model-visible tools respectively. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the model-visible `setup` gate. Bridged MCP exposure can add more tools. See **[[Tools Reference]]**.

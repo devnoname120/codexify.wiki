@@ -67,7 +67,7 @@ This continuation shares the same physical tree with the original conversation; 
 
 A worktree can have a Codex *environment setup script* that runs on creation. That script:
 
-- runs an **arbitrary command outside** the `exec` policy, and
+- runs an **arbitrary command without going through** `exec_command`, and
 - has both its environment file and script path **selectable from the source repository's local Git config**.
 
 So an **untrusted project could plant a script that runs on the next binding**. Only enable this if *every* project reachable by this server is trusted to run arbitrary setup commands. See **[[Security Model]]**.

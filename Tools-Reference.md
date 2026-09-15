@@ -42,13 +42,15 @@ Cheaper and safer than shelling out for the same job, and identical on Windows a
 
 Codex's dotted names are flattened to underscores because MCP tool names must match `^[a-zA-Z0-9_-]{1,64}$`.
 
+When `markdownChat.enabled` is true, `chat_read`, `chat_write`, and `chat_await` provide the conversation-scoped Markdown channel. `setup` is also present to initialize the panel even when conversation authorization is disabled. With `uiWidgets: true`, additional private app-only helpers serve the chat/setup interface; they are counted in `tools/list` but are not model-visible. See **[[Configuration]]** and the repository [Markdown chat reference](https://github.com/devnoname120/codexify/blob/main/docs/REFERENCE.md#markdown-chat).
+
 ## Codexify-native tools (no Codex counterpart)
 
 | Tool | Description |
 |------|-------------|
-| `setup` | Authorize the current ChatGPT conversation or transport by submitting the configured 64-lowercase-hex `ref`; advertised only when `conversationAuthToken` is configured. Its optional `connectorVersion` echoes the version marker from the cached tool description so the setup app can classify the conversation schema. The reference is not retained. |
+| `setup` | When `conversationAuthToken` is configured, authorize the current conversation or transport by submitting its 64-lowercase-hex `ref`; when Markdown chat is enabled without that gate, initialize the conversation chat panel without a `ref`. Its optional `connectorVersion` lets the setup app classify the conversation schema. The reference is not retained. |
 | `get_agent_brief` | Return the whole operating brief — behaviour, environment, saved state, project rules — in one call. |
-| `get_environment` | Report the OS, the shell `exec_command` uses, the work directory, and what the policy allows. |
+| `get_environment` | Report the OS, the shell `exec_command` uses, the work directory, unrestricted command authority, and the concurrent-session limit. |
 | `get_project_doc` | Read the project's `AGENTS.md` instructions. |
 | `check_for_updates` | Force a fresh bounded latest-release check for the setup app. This private app-only tool bypasses the normal latest-version cache and is intentionally hidden from the model. |
 | `setup_status` | Return current server/update state, connector-schema state, configured worktree mode, and current workspace state to the setup app. The private app-only tool accepts an optional bounded `conversationVersion` and `forceUpdateCheck`; polling it never records a connector reload. |

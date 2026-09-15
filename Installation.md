@@ -47,6 +47,8 @@ Each release ships one native binary per platform:
 | macOS Intel | `darwin-x64` |
 | macOS Apple Silicon | `darwin-arm64` |
 
+Each archive also includes the default `codexify.config.json`, the fully populated `codexify.config.example.json`, the changelog, license, README, and the main reference/architecture documents.
+
 1. Download the archive for your OS/arch from the [Releases page](https://github.com/devnoname120/codexify/releases).
 2. Verify the checksum against the published `SHA256SUMS` (each release publishes checksums alongside the archives).
 3. Unpack it.

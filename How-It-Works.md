@@ -45,7 +45,7 @@ When you run `codexify --work-dir …`, before it accepts any traffic the server
 When ChatGPT (or any MCP client) opens a session, the server returns an `initialize` response. Its `instructions` field is where Codexify layers Codex's operating brief, in Codex's own order, each part outranking the one above it:
 
 1. **The agent brief** — how to behave (edit carefully, `apply_patch` over rewrites, respect the dirty-worktree rules, keep a plan, report concisely). Ported from Codex's own prompt.
-2. **The environment** — OS, shell, work directory, command policy.
+2. **The environment** — OS, shell, work directory, unrestricted command authority, and process-session limits.
 3. **Saved state** — the plan and notes from earlier work, if any. See **[[Context and Memory]]**.
 4. **The skill catalogue** — what this project and user know how to do, if any skills are installed. See **[[AGENTS and Skills]]**.
 5. **`AGENTS.md`** — the project speaking for itself, behind a `--- project-doc ---` marker.
@@ -75,7 +75,7 @@ For each tool call, the server:
 1. **Identifies the owner.** For ChatGPT calls carrying `_meta["openai/session"]`, work is scoped to that **hashed conversation identity** — so bindings, memory, diff checkpoints, and `exec_command` sessions survive the connector swapping transports mid-chat. Clients without that metadata fall back to a per-transport-session scope.
 2. **Resolves the active project root.** `--work-dir` in single-project mode; the conversation's selected root in multi-project mode. Until a root is bound in multi-project mode, project-scoped tools are unavailable and say why.
 3. **Guards the path.** Every filesystem tool resolves paths through a guard that rejects anything outside the active project root — after canonicalization, so `..` and symlinks can't escape.
-4. **Enforces policy.** `exec_command` runs unrestricted by default. When `exec.mode` is `"allowlist"`, every command position in the shell string must appear in the complete `exec.extraAllowedCommands` list; command substitution is rejected. Output is bounded per the `output` block.
+4. **Applies runtime boundaries.** `exec_command` passes every non-empty command to the selected shell without executable filtering. Working-directory validation, session limits, idle expiry, and output limits still apply.
 5. **Initializes diff state** (first project-scoped call). Captures the checkout as the agent first sees it, before any write — the immutable `project-open` baseline. See **[[Diff Checkpoints]]**.
 6. **Runs the tool**, bounds the result, and appends a truncation notice when it hit a cap.
 7. **Records an audit event** if `--audit` is set — hashes, timings, sizes, redacted argument shape. See **[[Audit Logging]]**.
