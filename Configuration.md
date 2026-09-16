@@ -250,6 +250,8 @@ Optional local Markdown communication channel for an active conversation. Disabl
 
 The chat header shows the conversation's cumulative model-visible Codexify tool-call count. Compact labels between agent bubbles show calls since the previous agent bubble and update live after the latest bubble while work continues. Counts persist across reloads and service restarts; app-only widget polling and controls are excluded, and older bubbles from before this feature receive no invented count.
 
+When `notifications` is configured, the running server attempts one Apprise alert after 10 minutes without an agent tool call—the same threshold as the chat's offline indicator. The next agent call re-arms it. The card need not be open, and no alert is sent before the first recorded call. The alert claim is saved before provider delivery to prevent duplicates; a failed attempt is not automatically retried.
+
 The former `markdownChat` key is not retained as a runtime alias. Schema migration rewrites it to `agentChat`; if both keys exist, migration stops rather than guessing which value should win.
 
 | Key | Default | Description |
