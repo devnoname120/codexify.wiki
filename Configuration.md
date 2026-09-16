@@ -1,6 +1,6 @@
 # Configuration
 
-**Every supported field is optional** and uses camelCase names. Existing configurations remain parse-compatible, but removed compatibility fields may be accepted without affecting current behavior; those cases are called out below. A missing config file is tolerated — built-in defaults are used and the startup banner says so. **CLI flags override config-file values.**
+**Every supported field is optional** and uses camelCase names. A missing config file is tolerated — built-in defaults are used and the startup banner says so. **CLI flags override config-file values.**
 
 ### Where the config is loaded from
 
@@ -13,9 +13,11 @@ Codexify resolves **one** server-level `codexify.config.json` in this order:
 
 Relative paths from `--config` or `CODEXIFY_CONFIG` resolve against the process's startup directory, and those explicit sources are authoritative even when the file is missing (a missing file is tolerated). The startup banner prints the selected path **and its source**. `quickstart` writes the user-level path by default. See **[[CLI Reference]]** and **[[Security Model]]**.
 
+`schemaVersion` identifies the persisted shape. Unversioned configs are treated as schema 0. After a migrated config passes normal startup validation, Codexify saves a byte-for-byte `<filename>.before-schema-vN.bak` beside it, preserves permissions, and atomically replaces the source. Repeated loads do not rewrite it. Invalid, ambiguous, concurrently edited, symlinked, and newer-than-supported configs remain untouched. The schema-0 migration handles every released historical shape, including `review` to `diff`, removed command-policy and artifact-cache fields, `markdownChat` to `agentChat`, and the old native ntfy notification object.
+
 This page is the full reference. Jump to a block:
 
-[workDir](#workdir) · [debug](#debug) · [uiWidgets](#uiwidgets) · [forceReadOnlyToolAnnotations](#forcereadonlytoolannotations) · [apiKey](#apikey) · [conversationAuthToken](#conversationauthtoken) · [markdownChat](#markdownchat) · [multiProject](#multiproject) · [projectCloneDir](#projectclonedir) · [worktrees](#worktrees) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [toolLogging](#toollogging) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
+[schemaVersion](#schemaversion) · [workDir](#workdir) · [debug](#debug) · [uiWidgets](#uiwidgets) · [forceReadOnlyToolAnnotations](#forcereadonlytoolannotations) · [apiKey](#apikey) · [conversationAuthToken](#conversationauthtoken) · [agentChat](#agentchat) · [multiProject](#multiproject) · [projectCloneDir](#projectclonedir) · [worktrees](#worktrees) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [toolLogging](#toollogging) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
 
 ---
 
@@ -25,13 +27,14 @@ The maintained machine-readable [codexify.config.example.json](https://github.co
 
 ```json
 {
+  "schemaVersion": 1,
   "workDir": "/absolute/path/to/project",
   "debug": false,
   "uiWidgets": true,
   "forceReadOnlyToolAnnotations": false,
   "apiKey": null,
   "conversationAuthToken": null,
-  "markdownChat": {
+  "agentChat": {
     "enabled": false,
     "maxWaitMs": 270000,
     "notifications": null
@@ -146,6 +149,12 @@ The maintained machine-readable [codexify.config.example.json](https://github.co
 
 ---
 
+## schemaVersion
+
+Current value: `1`. Codexify writes this value when it creates, edits, or migrates a config. Omit it only for historical configs that have not been loaded by a schema-aware release. A value newer than the running binary supports is rejected instead of being downgraded.
+
+---
+
 ## workDir
 
 Absolute project directory for single-project server mode, or the multi-project access root when `multiProject` is enabled. `--work-dir` overrides it. A server launch needs one of these two sources; background-service launches rely on the config value because the service is designed to start unattended.
@@ -233,11 +242,15 @@ Governs resident-process resources and the default shell for unrestricted `exec_
 | `idleTimeoutMs` | `300000` | Milliseconds without a tool interaction before a resident process is killed and forgotten. `0` disables idle expiry. |
 | `defaultShell` | `$SHELL`, else PowerShell on Windows / `/bin/sh` elsewhere | Shell used when a call names none. |
 
-`exec_command` does not tokenize, filter, or allow-list commands. Its non-empty `cmd` value is passed to the selected shell as written after input and working-directory validation. Legacy `exec.mode`, `exec.extraAllowedCommands`, and top-level `allowedCommands` values are ignored. See **[[Tools Reference]]** for shell selection rules.
+`exec_command` does not tokenize, filter, or allow-list commands. Its non-empty `cmd` value is passed to the selected shell as written after input and working-directory validation. Schema migration deletes legacy `exec.mode`, `exec.extraAllowedCommands`, and top-level `allowedCommands` values because they no longer have runtime meaning. See **[[Tools Reference]]** for shell selection rules.
 
-## markdownChat
+## agentChat
 
 Optional local Markdown communication channel for an active conversation. Disabled by default. Full workflow and notification behavior are described in the repository [reference](https://github.com/devnoname120/codexify/blob/main/docs/REFERENCE.md#markdown-chat).
+
+The chat header shows the conversation's cumulative model-visible Codexify tool-call count. Compact labels between agent bubbles show calls since the previous agent bubble and update live after the latest bubble while work continues. Counts persist across reloads and service restarts; app-only widget polling and controls are excluded, and older bubbles from before this feature receive no invented count.
+
+The former `markdownChat` key is not retained as a runtime alias. Schema migration rewrites it to `agentChat`; if both keys exist, migration stops rather than guessing which value should win.
 
 | Key | Default | Description |
 |-----|---------|-------------|
@@ -328,7 +341,7 @@ Governs `export_host_file` **and** the opaque capabilities used to proxy `resour
 | `maxReferences` | `64` | Maximum live opaque references for **bridged upstream** resources, `1`–`1024`. Durable native exported-file records are not subject to this count. |
 | `referenceTtlMs` | `300000` | Lifetime of **bridged upstream** resource capabilities after the producing call (5 minutes). Durable native exported-file capabilities do not use this TTL. |
 
-The former `maxCachedBytes` key is accepted and ignored for configuration-file compatibility. Replace it with `maxSnapshotBytes`; the old in-memory native payload cache no longer exists.
+Schema migration deletes the former `maxCachedBytes` key. Use `maxSnapshotBytes`; the old in-memory native payload cache no longer exists.
 
 ## memory
 

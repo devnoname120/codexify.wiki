@@ -1,6 +1,6 @@
 # CLI Reference
 
-Everything Codexify accepts on the command line. The public commands are `doctor`, `quickstart`, `projects list`, and `service …`, plus the default (no subcommand) **server mode** that runs the MCP bridge directly.
+Everything Codexify accepts on the command line. The public commands are `config`, `doctor`, `quickstart`, `projects list`, and `service …`, plus the default (no subcommand) **server mode** that runs the MCP bridge directly.
 
 > **Precedence:** CLI flags always override values from `codexify.config.json`. A missing config file is tolerated; built-in defaults are used and the startup banner says so.
 
@@ -79,6 +79,31 @@ The default tracing level is `info`.
   ```
 
 Payload logging is a separate opt-in from verbosity. It records bounded, redacted request/response previews and remains sensitive operational data; use `--log-tool-payloads` only when ordinary lifecycle diagnostics are insufficient. See **[[Audit Logging]]**.
+
+---
+
+## `codexify config`
+
+Inspect or edit the selected JSON configuration without starting the server:
+
+```bash
+codexify config
+codexify config path
+codexify config get agentChat.enabled
+codexify config set agentChat.enabled true
+codexify config unset agentChat.notifications
+codexify config edit
+```
+
+| Command | What it does |
+|---------|--------------|
+| `config` / `config get [KEY]` | Print the raw JSON document or one escaped dotted setting. |
+| `config path` | Print the selected path without creating the file. |
+| `config set KEY VALUE` | Store valid JSON as JSON, otherwise store a string. |
+| `config unset KEY` | Remove one dotted setting. |
+| `config edit` | Open a staging copy through `VISUAL`, `EDITOR`, or the platform default, then replace the source only when the result is a JSON object. |
+
+Mutations preserve unrelated and unknown fields, refuse symlink/non-file targets, preserve existing permissions, and use atomic replacement; new Unix configs use mode `0600`. If the input uses an older schema, a mutation first applies the same schema migration as startup and saves a byte-for-byte backup. Printing, path lookup, validation, and `doctor` remain read-only. Escape literal dots and backslashes in dotted keys with a backslash.
 
 ---
 

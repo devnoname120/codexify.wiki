@@ -42,7 +42,7 @@ Cheaper and safer than shelling out for the same job, and identical on Windows a
 
 Codex's dotted names are flattened to underscores because MCP tool names must match `^[a-zA-Z0-9_-]{1,64}$`.
 
-When `markdownChat.enabled` is true, `chat_read`, `chat_write`, and `chat_await` provide the conversation-scoped Markdown channel. `setup` is also present to initialize the panel even when conversation authorization is disabled. With `uiWidgets: true`, additional private app-only helpers serve the chat/setup interface; they are counted in `tools/list` but are not model-visible. See **[[Configuration]]** and the repository [Markdown chat reference](https://github.com/devnoname120/codexify/blob/main/docs/REFERENCE.md#markdown-chat).
+When `agentChat.enabled` is true, `chat_read`, `chat_write`, and `chat_await` provide the conversation-scoped Markdown channel. `setup` is also present to initialize the panel even when conversation authorization is disabled. With `uiWidgets: true`, additional private app-only helpers serve the chat/setup interface; they are counted in `tools/list` but are not model-visible. The panel's total and between-bubble counters count only model-visible Codexify calls, so these private helpers do not inflate them. See **[[Configuration]]** and the repository [Markdown chat reference](https://github.com/devnoname120/codexify/blob/main/docs/REFERENCE.md#markdown-chat).
 
 ## Codexify-native tools (no Codex counterpart)
 
