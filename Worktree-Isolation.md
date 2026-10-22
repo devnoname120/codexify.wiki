@@ -1,87 +1,57 @@
-# Worktree Isolation
+# Worktree isolation
 
-In multi-project mode, two ChatGPT conversations can select the **same** Git project. Without care, they can edit the same working tree and clobber each other. Managed **worktrees** provide isolation according to the configured mode or an explicit per-selection override. Exact-workspace continuation is the deliberate exception: `resumePath` reuses an existing tree and therefore requires the old and new conversations not to edit concurrently.
+Managed Git worktrees let conversations edit independent checkouts of the same repository. They isolate files, not OS permissions. Non-Git projects and private scratch workspaces do not gain Git worktrees.
 
-This applies only in **[[Multi-Project Mode]]** and only to Git projects. Non-Git projects and single-project mode are unaffected.
+## Policy and explicit choice
 
----
+| `worktrees.mode` | When `createWorktree` is omitted |
+| --- | --- |
+| `auto` (default) | The first ordinary assignment can use the source checkout; later assignments to the same logical project receive a detached managed worktree. |
+| `always` | Create a managed worktree for each ordinary assignment. |
+| `never` | Reuse the selected source checkout without creating a managed worktree. |
 
-## The three modes
+`set_project_root` with `path` can pass `createWorktree: true` or `false` for that selection. This does not rewrite the configured policy. The setup checkbox starts checked for `auto`/`always` and unchecked for `never`; its explicit value overrides the omitted-argument policy. Choosing a listed existing checkout reuses it directly.
 
-Set with `--worktree-mode` or `worktrees.mode`:
+For an exact GitHub branch/PR/commit selection, `createWorktree: false` is accepted only if the source checkout is already at the requested commit. Codexify does not reset it to make the selection fit.
 
-| Mode | Behaviour |
-|------|-----------|
-| `auto` *(default)* | The **first** conversation to select a Git project uses the source checkout directly. Once that logical project is assigned, another conversation receives a detached managed worktree. |
-| `always` | **Every** conversation gets its own managed worktree — even the first. |
-| `never` | Direct-checkout sharing is preserved; no managed worktrees are created. |
+## Reuse, copy from a commit, or continue a task
 
-## Override one selection
+| Choice | Result |
+| --- | --- |
+| **Worktrees → checkout name** | Reuse that checkout, including its dirty files. |
+| **Worktrees → New from here** | Create a fresh worktree at that checkout's current commit. Uncommitted changes are not copied. |
+| Full continuation prompt / `continue_task` | Transfer ownership of the existing task and exact workspace to a new ChatGPT conversation. |
+| Legacy `set_project_root.resumePath` | Reuse an exact recorded workspace only; no transfer of chat, diff, or command ownership. |
 
-`set_project_root` accepts `createWorktree` only alongside an ordinary project `path`:
+A pasted standard linked-worktree path can be used as a base outside the access root only when its Git registration and backlink validate against an authorized source project. The base commit is pinned; Codexify does not replace it with a refreshed upstream commit.
 
-- `true` forces a managed worktree for this binding, even when the configured mode is `auto` or `never`.
-- `false` forces the selected source checkout directly, even when the configured mode is `auto` or `always`. For an exact GitHub branch/PR/commit URL, that source checkout must already be at the requested target; Codexify does not move it and otherwise rejects the selection.
-- omitted applies `worktrees.mode`.
+Reusing a checkout or using `resumePath` can leave multiple conversations with access to the same files. Use separate worktrees for independent concurrent edits.
 
-The override does not modify configuration. The setup app exposes the same choice as a checkbox initialized from the configured mode: checked for `auto`/`always`, unchecked for `never`. A binding is immutable; repeating the selection with a conflicting `createWorktree` value is rejected rather than moving the conversation.
+## Identity and placement
 
-## How a project's identity is determined
+A logical project is identified by Git's common directory plus the selected path relative to the Git root. Linked worktrees of one repository are recognized together; separate monorepo subprojects remain distinct.
 
-Worktree identity uses the repository's **Git common directory** plus the selected path **relative to its Git root**. So:
-
-- Linked worktrees of the same repo are recognized as the **same** project.
-- Separate subprojects in a monorepo (e.g. `packages/app` vs `packages/other`) remain **distinct**.
-
-## Where worktrees live
-
-The parent directory comes from, in order: `worktrees.root` → `--worktree-root` → Codex Desktop's `git-worktree-root` in `$CODEX_HOME/config.toml` → `$CODEX_HOME/worktrees` (normally `~/.codex/worktrees`).
+Placement is selected by explicit `--worktree-root`, configuration, and inherited Codex Desktop worktree settings. Without an override, the root normally falls under `$CODEX_HOME/worktrees` (usually `~/.codex/worktrees`). The Settings UI shows the effective path. Worktree and clone roots are separate: `projectCloneDir` remains inside the project access root.
 
 ## Upstream refresh
 
-`worktrees.upstreamRefreshMode`:
-
-- `never` *(default)* — don't touch the upstream.
-- `best-effort` — refresh a tracked upstream before creating the worktree, **without** making a fetch failure fatal.
-
-When unset, Codexify reads Codex Desktop's `worktree-upstream-refresh-mode`.
+`worktrees.upstreamRefreshMode` defaults to **`best-effort`**, with native Codex Desktop preferences used when present. `never` disables refresh. A best-effort fetch failure does not by itself prevent ordinary worktree creation. Explicit **New from here** bases retain their pinned commit rather than substituting an upstream target.
 
 ## Cleanup
 
-On startup Codexify sweeps old managed worktrees:
+Startup cleanup defaults to enabled and retains the newest **15 unreferenced** managed worktrees. It skips dirty worktrees and checkouts still referenced by a binding. Switching a conversation retains prior workspace records; a full task handoff transfers responsibility without deleting its checkout.
 
-- `autoCleanupEnabled` (default `true`) — remove old unreferenced worktrees **only when their working trees are clean**.
-- `keepCount` (default `15`) — retain this many newest unreferenced managed worktrees before considering the rest as cleanup candidates.
+Do not manually delete binding files as a normal workspace-switch procedure. Use the UI. Removing or repairing internal records is an administrative recovery operation and can change cleanup eligibility.
 
-Cleanup **skips referenced or dirty worktrees**. A managed worktree stays referenced while its conversation binding exists — so deleting a binding (under `~/.codexify/conversation-projects/`) is what eventually makes its worktree a cleanup candidate.
+## Setup scripts
 
-## Resume an existing worktree
-
-A continuation prompt may bind a new ChatGPT conversation to the exact active workspace through `set_project_root.resumePath`. For a managed worktree, Codexify validates an existing saved binding and preserves its source checkout, worktree Git root, and managed-worktree metadata. It does not consult the current `worktrees.mode`, run upstream refresh, create a worktree, or execute a setup script. Dirty files, index state, untracked files, and HEAD remain unchanged.
-
-This continuation shares the same physical tree with the original conversation; it is not a second isolated worktree. Both bindings keep it referenced for cleanup purposes. Do not edit from both conversations at once. A missing, unrecorded, deleted, or metadata-tampered path fails closed without allocating a replacement.
-
-## The setup-script gate (read this)
-
-`worktrees.allowSetupScript` defaults to **`false`**, and you should almost always leave it there.
-
-A worktree can have a Codex *environment setup script* that runs on creation. That script:
-
-- runs an **arbitrary command without going through** `exec_command`, and
-- has both its environment file and script path **selectable from the source repository's local Git config**.
-
-So an **untrusted project could plant a script that runs on the next binding**. Only enable this if *every* project reachable by this server is trusted to run arbitrary setup commands. See **[[Security Model]]**.
-
----
-
-## Configuration summary
+`worktrees.allowSetupScript` defaults to **false**. Enabling it allows a configured Codex environment setup script to run an arbitrary command during creation, outside the ordinary `exec_command` tool path. Source repository Git configuration can influence that environment/script choice. Enable it only for trusted projects where you intend this execution.
 
 ```json
 {
   "worktrees": {
     "mode": "auto",
-    "root": "/path/to/worktrees",
-    "upstreamRefreshMode": "never",
+    "upstreamRefreshMode": "best-effort",
     "autoCleanupEnabled": true,
     "keepCount": 15,
     "allowSetupScript": false
@@ -89,11 +59,8 @@ So an **untrusted project could plant a script that runs on the next binding**. 
 }
 ```
 
-CLI equivalents: `--worktree-mode`, `--worktree-root`. Full table in **[[Configuration]]**.
+See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode), [Diff checkpoints](https://github.com/devnoname120/codexify/wiki/Diff-Checkpoints), and [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model).
 
 ---
 
-## See also
-
-- **[[Multi-Project Mode]]** — where worktrees come into play.
-- **[[Diff Checkpoints]]** — checkpoints operate on the active checkout, worktree or not.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/worktrees.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/worktrees.rs) · [src/project_bindings.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/project_bindings.rs).

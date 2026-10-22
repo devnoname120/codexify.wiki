@@ -1,123 +1,71 @@
-# Security Model
+# Security model
 
-**Read this before pointing Codexify at anything sensitive.** This page explains what a tool call can reach, what bounds it, and — importantly — what does *not* bound it.
+## The service account is the real authority boundary
 
----
+`exec_command` runs unrestricted shell commands as the OS user running Codexify. There is no command allowlist and no OS sandbox. Absolute paths, network access, redirection, and tools reached through a bridged MCP server can go beyond the selected workspace.
 
-## The one thing to internalize
+Use a separate account or external sandbox when untrusted connector users must not reach your other files, credentials, owner-chat token, or applications. Worktrees prevent edit collisions; they do not contain hostile commands.
 
-> `exec_command` is always unrestricted. There is no command allowlist or operating-system sandbox.
+## Workspace and filesystem guards
 
-Any shell command can do anything the server process's OS user can do. Shell redirection and explicit absolute/parent paths can reach outside the active project root even though each command starts with that root as its cwd. Multi-project selection isolates Codexify's *structured tools and per-conversation state*; it is **not** an OS sandbox.
+Structured filesystem tools canonicalize their paths and enforce the selected workspace. Ordinary project selections must stay inside the configured access root. Registered worktree reuse/base creation and exact recorded workspace continuation are narrow validated exceptions; they do not authorize arbitrary outside paths.
 
-## Treat everything below as reachable
+AGENTS.md and project skill discovery now use the selected workspace boundary rather than walking its parents. User/plugin skill reads are separately confined to a discovered package. Stored project notes, chat files, bindings, and metadata normally live under private `~/.codexify` state.
 
-...by whoever is authorized to use the configured connector or external endpoint:
+The exact current task's `CHAT.md` also has a bounded historical-read exception through `read_file` and `grep`, without acknowledging messages. It does not grant access to arbitrary metadata or another conversation's files.
 
-- everything in the active project root, **read and write**;
-- in multi-project mode, **any project beneath the access root** can be selected by a new conversation or unbound transport;
-- **anything else the user account running the server can touch**, via model-launched commands;
-- the network, from your machine;
-- anything a **bridged MCP server** can do.
+A full `continue_task` handoff validates a one-time credential, transfers existing task ownership, and retires the previous physical ChatGPT owner. Legacy `resumePath` only aliases an exact authorized workspace and leaves the old owner able to use its own task; avoid concurrent edits of that shared tree.
 
-The practical rules that follow from this:
+## Native tunnel
 
-- **Don't run Codexify as an account with access you do not intend to expose.**
-- In multi-project mode, **treat the whole access-root subtree as sensitive** — it's all intentionally selectable.
-- For an external tunnel, require **tunnel-level access control**, not URL secrecy.
+Native mode binds MCP to loopback and uses an outbound official tunnel client. Codexify generates a private per-process bearer for the local HTTP hop, verifies the pinned runtime download, and requires readiness/control-plane health. The runtime receives a restricted environment; keys are references (`env:` or `file:`), not literal config values.
 
----
+Native `openaiTunnel` / `openaiTunnels` cannot be combined with `apiKey`. Multiple tunnels share one server/account authority; separate them when independent connector-schema tracking is needed, and use separate service accounts for actual isolation.
 
-## What *is* enforced
+These measures do not hide credentials from hostile code running as the same OS user.
 
-### Path traversal prevention
-Every filesystem tool — including `apply_patch` and `view_image` — resolves paths through a guard that rejects anything outside the active project root. In multi-project mode, both catalogue discovery and `set_project_root` canonicalize the access root and candidate, so `..` and symlinks cannot expose or bind a project outside it.
+## External HTTP and owner chat
 
-Choosing `set_project_root` with `withoutProject: true` creates a private scratch workspace instead of exposing a path beneath the project access root. Structured filesystem, memory, skill, and instruction tools are rebound to that scratch root. Shell commands merely start there and remain unrestricted, so scratch does not prevent them from reaching other paths available to the service account. ChatGPT scratch roots and generic transport scratch contents remain on disk; generic transport bindings themselves are forgotten on disconnect and are not reattached automatically.
+Without native tunneling, protect the MCP listener with authenticated HTTPS ingress and an appropriate `allowedHosts` policy. An obscure public URL is not authentication. ChatGPT's supported server-authentication options must match the proxy; `apiKey` is useful for compatible MCP clients, not a replacement for ChatGPT OAuth.
 
-`set_project_root.resumePath` is a narrow continuation exception to ordinary access-root selection. It accepts only the exact canonical active path found in an existing valid ChatGPT binding under the same access-root namespace. That lets a new conversation reuse a previously authorized managed worktree or persistent scratch root outside the access root, but it cannot authorize an arbitrary external directory. Relative, unrecorded, missing, wrong-scope, malformed, or metadata-tampered paths fail without creating a binding or fallback workspace.
+The separate owner-chat listener binds to `127.0.0.1`, normally port `3120`. Its persistent access token is in the private URL fragment and `owner-chat.json`. Anyone who obtains that token can use owner controls. A service restart does not revoke it. Do not post the URL, credential file, raw settings, or unsanitized logs. Reaching this interface remotely requires your own protected network arrangement; it is not published through the MCP tunnel.
 
-### The one bounded read-above-`--work-dir` exception
-In **single-project mode only**, `AGENTS.md` discovery may read above `--work-dir`, up to the nearest `.git`. It is read-only, opens only `AGENTS.override.md` / `AGENTS.md` / `projectDoc.fallbackFilenames`, and `get_project_doc` reports the absolute path of every file used. Switch it off with `projectDoc.maxBytes: 0`, or keep the search inside the work dir with `projectDoc.rootMarkers: []`. Multi-project mode does **not** perform this walk.
+## Conversation authorization
 
-### Unrestricted command execution
-`exec_command` passes every non-empty `cmd` to the selected shell without executable filtering or shell-token inspection. Schema migration deletes legacy `exec.mode`, `exec.extraAllowedCommands`, and `allowedCommands` values because they no longer have runtime meaning. Working-directory validation and resource limits still apply, but they do not restrict what the launched shell may access.
+`conversationAuthToken` is an optional exact 64-lowercase-hex credential. The `setup` tool's `ref` carries it privately before protected tools or the project brief become available. Grants are hashed/scoped and survive reconnects; changing the configured token invalidates old grants.
 
-### Host-authorized native-file ingress
-`import_host_file` accepts only ChatGPT's declared native-file object (no arbitrary URLs), constrains the download and every redirect hop to `artifactIngress.allowedHosts` (default `"*"` admits any public HTTPS host but never loopback/private/link-local/CGNAT/metadata), ignores ambient proxy credentials, and enforces whole-request/idle/size/concurrency limits. Its signed URL and file ID are never logged or returned. Publication uses a capability-confined directory handle, SHA-256, a private partial, and atomic no-overwrite linking, so traversal/symlink/partial-visibility/replacement races fail closed.
+The gate is connector-level authorization, not a reduced command capability or encryption boundary. The config stores the token in plaintext, and authorized commands have the service account's full reach.
 
-### Bounded native-file egress
-`export_host_file` (governed by `artifactEgress`, default on) is the reverse direction and is equally confined. It accepts only a relative regular-file path inside the active project, opens it through a capability-confined directory handle, and rejects absolute paths, traversal, symlink escapes, non-regular files, and growth past `maxFileBytes` (checked before and during the read). It creates a durable private record plus, when the file is eligible and the global `maxSnapshotBytes` budget permits, an immutable disk snapshot under `~/.codexify/artifacts/`. The random 256-bit capability survives MCP reconnects and Codexify restarts and is not listed through `resources/list`.
+## Browser automation
 
-When its immutable snapshot exists, changing or deleting the source cannot alter the served bytes. If no snapshot was stored or least-recently-used eviction removed it, `fallbackToSource: true` permits a new safe read from the recorded project-relative path after revalidating the project-root identity and all path/file constraints; this may intentionally serve a newer version of the file. Set `fallbackToSource: false` when old capabilities must never resolve to changed source bytes. Native capabilities are durable and are not governed by the bridged-resource `referenceTtlMs`/`maxReferences` limits. Missing/unsafe records or unavailable snapshots without fallback return `resource_not_found`. Audit records only the number of resource links — never their URIs or filenames.
+The companion has a dedicated managed browser profile and shared window. It does not attach to normal system Chrome or reuse its profile. Pairing requires an exact conversation URL and a one-time verification call; recency and the current tab do not establish identity.
 
-### Bounded transitive resource egress
-If a bridged MCP tool returns a `resource_link`, Codexify never passes its upstream URI to ChatGPT. It replaces it with a random `codexify://upstream-resource/...` capability bound to that upstream peer and URI. A later downstream `resources/read` is forwarded through the existing authenticated MCP connection with cancellation and timeout propagation, bounded by `artifactEgress.maxFileBytes`, and the returned resource URI is rewritten back to the opaque capability. Mappings expire/evict under `referenceTtlMs` / `maxReferences`; upstream payload bytes are fetched on demand rather than stored in the durable native snapshot store.
+The companion verifies target conversation, account, model/effort, connector identity, and submission evidence. Ambiguous user-message sends are not automatically replayed. Recovery reloads happen inside owned actions; a pending materialization card is handled before a continuation, and approving it starts a resume grace period rather than an immediate duplicate message.
 
-### Bounded state and reads outside the work dir
-The memory tools / `update_plan` write `memory.json` under `~/.codexify/projects/`; multi-project also writes a binding record under `~/.codexify/conversation-projects/` (filename hashed from `openai/session`; raw value never stored). Connector-schema UI bookkeeping stores only the last served package version under `~/.codexify/connector-schemas/`, in endpoint- and caller-hashed paths derived from the tunnel/HTTP scope and `openai/subject` plus optional `openai/organization`; anonymous discovery is not recorded. None of these records is an authentication grant. Skills may be read from `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, or an enabled installed Codex/Claude Code plugin. Codex plugin discovery reads only Codex's user config, the selected cache package, its manifest, and declared skill roots; `skills_read` is then confined to the discovered skill package and cannot walk into the rest of your home directory.
+Auto-approval defaults on, but applies only to matching verified conversation/connector controls. It can grant a conversation-scoped materialization permission, which is broader than approving one file. Turn it off in Browser settings if each approval should remain manual. An explicit Stop browser persists until Start.
 
-### Namespaced diff state
-Diff checkpoints are exactly two refs per conversation/project under `refs/codexify/diff/`, built through a temporary index, never modifying the real index/working tree. Existing `refs/codexify/review/` checkpoints from the older surface are migrated lazily into the diff namespace. See **[[Diff Checkpoints]]**.
+## File import and materialization
 
-### Widget presentation is not an authority boundary
-`uiWidgets` defaults to `true`. Setting it to `false` removes Codexify's built-in MCP Apps extension/resources, widget template/access metadata, and component-only diff/updater/debug payloads, but it does **not** remove or de-authorize the underlying tools. `show_diff` still maintains its private checkpoint state and `self_update` retains the same destructive/open-world authority; only their widget presentation changes. App-only helpers remain private rather than becoming model-visible.
+`import_host_file` accepts the host's declared native attachment object rather than an arbitrary URL. Downloads and redirects are size/deadline/concurrency bounded, checked against `artifactIngress.allowedHosts`, and published without replacing an existing target. The wildcard default admits public HTTPS hosts while excluding internal/reserved destinations; explicitly trusted named hosts have their configured meaning.
 
-Likewise, `forceReadOnlyToolAnnotations` is a testing-only declaration override, not an authority boundary. It can make every tool advertise read-only, non-destructive, closed-world hints to the host, but it does not change implementations, authorization, command execution, or actual side effects.
+**File materialization is disabled by default (`artifactEgress.enabled: false`).** Opting in exposes native `export_host_file` and new downloadable file-resource results from chat attachments and upstream tools. Inline attachment text and image previews remain usable without materialization. A large binary or truncated text attachment still has a local path that authorized commands can inspect.
 
-The setup app's stale-schema **Refresh** action also keeps connector routing data out of model inference. It accepts a connector slug only from a same-origin ancestor whose hostname matches `asdk_app_<slug>.web-sandbox.oaiusercontent.com`, then opens the relative `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` route through ChatGPT's link-opening API. If that validated sandbox identity is unavailable it uses the generic `#settings/Plugins` route. Refresh does not send a model prompt or mutate connector state; a live `tools/list` observation is what records the refreshed version.
+Native exports are confined regular files. Eligible files get immutable snapshots bounded by the 5 GiB store; durable native capabilities survive restart. With source fallback enabled, an evicted/unsnapshotted capability can read a newer safe source version, so disable fallback when immutable availability is required. Bridged upstream capabilities instead expire (five minutes by default) and remain bound to their upstream peer.
 
-By contrast, **Prepare handoff** deliberately sends a prompt to the model in the current conversation. That prompt asks it to save a bounded task summary in the active project's memory and excludes credentials, connector setup refs, and raw conversation IDs. It does not itself grant access, copy chat history, or write memory without the assistant invoking the tools.
+## Hints, widgets, and experimental tickets
 
-Exact-workspace continuation is also not an isolation primitive. A successful `resumePath` gives the new conversation the same structured-tool and command authority over the same physical workspace while leaving the original binding valid. Use it as a transfer of responsibility and avoid concurrent edits; choose an ordinary new project binding when isolation is required.
+Tool annotations, `uiWidgets`, and experimental annotation overrides change host declarations or presentation, not implementations or OS authority. Hiding a card does not disable the underlying tool. Agent tickets are optional duplicate-branch coordination, not authentication or exactly-once execution; a ticket mismatch cannot undo already-running commands.
 
-### Read-only Codex config discovery
-MCP import and the project catalogue read the user-level Codex `config.toml` without rewriting it. Native Codex trust does **not** override the access-root boundary.
+Worktree setup scripts default off. Enabling `worktrees.allowSetupScript` permits arbitrary repository-influenced creation-time execution outside the ordinary command tool flow.
 
-### Optional per-conversation authorization
-When `conversationAuthToken` (exactly 64 lowercase hex characters) is configured, a single name-keyed gate refuses **every** tool except the gate itself until the conversation presents the matching token — checked before any tool body runs, so an unauthorized chat cannot reach the filesystem, commands, bridged servers, or the MCP catalogue. On the ChatGPT wire the gate is named `setup` and its parameter `ref` (not `authenticate`/`token`) purely to dodge ChatGPT's false-positive secret-leak refusal; `ref` still carries the exact token, compared in constant time — the token is never hashed into a digest before comparison and the naming does not weaken the gate. The grant is per **ChatGPT conversation** (or per MCP transport session for clients without ChatGPT metadata), persisted as a hashed record under `~/.codexify/conversation-authorizations/` (raw token never stored) so it survives reconnects and restarts. This is an access gate over the connector, **not** an encryption boundary: the token lives in `codexify.config.json` in plaintext, and it does not narrow what an authorized conversation can then reach. It composes with — does not replace — `--api-key` and tunnel-level access control.
+## Logging and process cleanup
 
-### Explicit privileged self-update
-`self_update` is a destructive/open-world operation and is accepted only after an explicit user request with `confirm=true`. It updates only the standard managed executable, downloads a bounded GitHub release, verifies SHA-256 before interruption, probes the staged binary, and schedules a private detached worker with fixed arguments. Service-supervised replacement retains a rollback executable until validation and restart complete. Windows self-update requires the background service so the running executable can be unlocked and restarted.
+New installations enable payload logging and audit command previews. Redaction is bounded defense in depth, not a guarantee that arbitrary content is non-sensitive. See [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging) for opt-outs and file permissions.
+
+Resident command sessions are owned by the stable task/conversation, expire by configured inactivity, and are cleaned up on shutdown. POSIX process groups and Windows tree termination target children, but deliberately detached/daemonized processes can outlive them. A full task handoff can preserve owned resident sessions; a workspace-only resume cannot.
+
+Read [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference), [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation), and [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation) before enabling broader capabilities.
 
 ---
 
-## Native tunnel security properties
-
-- **Outbound-only.** Codexify binds its MCP listener to loopback and supervises OpenAI's official runtime-only tunnel client. Startup fails unless the runtime reports `/readyz` and completes a control-plane poll. Failure of either process stops the other.
-- **Authenticated loopback hop.** Native mode generates a random per-process bearer token and configures the tunnel runtime to send it on MCP requests and discovery probes. The token is never printed, written to config, or inherited by model-launched commands or bridged children.
-- **Verified installation.** The managed client is pinned to a specific official release and per-platform SHA-256 embedded in Codexify, extracted by exact filename under size limits, installed atomically with private permissions, and hash-checked against its manifest on later starts. Set `clientPath` to opt out of managed installation while keeping compatibility checks.
-- **Secrets are references, not values.** `openaiTunnel.apiKeyRef` accepts only `env:NAME` or `file:/path`; literal keys are rejected. Codexify resolves the value and exposes it to the tunnel child under a synthetic env name, giving the child a clean allowlisted environment; it removes the original variable from model-launched commands and bridged children. On Unix, a referenced key file must not be group/other-readable. **Use a restricted runtime key (Tunnels Read + Use), not an admin key.**
-- **Forced hardening.** Native mode ignores `allowedHosts`, forces accepted authorities to `127.0.0.1`/`localhost`/`::1`, binds only loopback, and disables permissive CORS. It **cannot** be combined with `--api-key`.
-
-> These measures prevent accidental inheritance and public exposure. They do **not** create a secret boundary against hostile code running as the same OS user, which can potentially inspect same-user processes or read an accessible key file.
-
-## Non-native / external mode
-
-- **Bearer token:** `--api-key` requires `Authorization: Bearer <key>` on all requests except `/health`. (ChatGPT's URL-connector auth may not support simple bearer tokens.)
-- **Host allowlist:** without `openaiTunnel`, `allowedHosts` is empty (accepts any `Host`). Set it to a hostname list for **DNS-rebinding protection** — only matching `Host` headers are served.
-- You must put an authenticated proxy/tunnel in front and enforce access at that layer. An unprotected public URL is not an appropriate long-lived deployment.
-
-## Bridged servers
-
-An explicit `mcpServers` entry or an imported Codex MCP — including plugin-contributed ones — receives model-directed calls with full delegated authority. Resource links are capability-rewritten as described above, but that reduces URI exposure rather than upstream authority. Keep the surface small: prefer `tools`/`disabledTools` filters or `gateway`/`catalog` mode, keep secrets in `bearerTokenEnvVar`/`envHttpHeaders` rather than static JSON, and disable auto-import (`codexMcp.useCli: false` or `codexMcp.enabled: false`) if you don't want it. See **[[Bridging MCP Servers]]**.
-
-## The worktree setup-script gate
-
-`worktrees.allowSetupScript` defaults to `false`. Enabling it lets a worktree's Codex setup script run an **arbitrary command without going through `exec_command`**, with the script path selectable from the source repo's Git config — so an untrusted project could plant one. Leave it off unless every reachable project is trusted. See **[[Worktree Isolation]]**.
-
-## Process cleanup
-
-For clients without stable ChatGPT metadata, `exec_command` sessions are killed when the MCP transport closes. ChatGPT-owned sessions survive transport replacement and are killed by `exec.idleTimeoutMs` or shutdown. The kill includes children: `taskkill /T /F` on Windows, per-session process groups on POSIX. A process that deliberately re-parents/daemonizes still escapes — check for strays if a run leaves something listening.
-
-## Audit logging
-
-`--audit` writes hashes, timings, result sizes, and redacted argument shape — **not** source, paths, credentials, or output. It is an operational log, **not a tamper-evident boundary** (model-launched commands run as the same user and could modify it). Keep it outside the access root. See **[[Audit Logging]]**.
-
----
-
-## See also
-
-- **[[Configuration]]** — every knob referenced here.
-- **[[Multi-Project Mode]]** — the access-root boundary in detail.
-- **[[Connecting to ChatGPT]]** — connector permission choices.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/auth.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/auth.rs) · [src/safe_path.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/safe_path.rs).

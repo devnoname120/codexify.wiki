@@ -1,31 +1,34 @@
 ### Codexify
 
-**Getting started**
-- [[Home]]
-- [[Installation]]
-- [[Quick Start]]
-- [[Connecting to ChatGPT]]
+**Get started**
 
-**Reference**
-- [[CLI Reference]]
-- [[Configuration]]
-- [[Tools Reference]]
+- [Home](https://github.com/devnoname120/codexify/wiki/Home)
+- [Installation and updates](https://github.com/devnoname120/codexify/wiki/Installation)
+- [Quick start](https://github.com/devnoname120/codexify/wiki/Quick-Start)
+- [Connecting to ChatGPT](https://github.com/devnoname120/codexify/wiki/Connecting-to-ChatGPT)
 
-**How it works**
-- [[How It Works]]
-- [[Context and Memory]]
-- [[Diff Checkpoints]]
-- [[AGENTS and Skills]]
+**Chat and automation**
 
-**Multi-project**
-- [[Multi-Project Mode]]
-- [[Worktree Isolation]]
+- [Agent chat and goals](https://github.com/devnoname120/codexify/wiki/Agent-Chat)
+- [Browser automation and retries](https://github.com/devnoname120/codexify/wiki/Browser-Automation)
+- [Analytics and statistics](https://github.com/devnoname120/codexify/wiki/Analytics)
 
-**Extending**
-- [[Bridging MCP Servers]]
+**Projects and task context**
 
-**Operations**
-- [[Security Model]]
-- [[Audit Logging]]
-- [[Troubleshooting]]
-- [[FAQ]]
+- [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode)
+- [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation)
+- [Context, memory, and continuation](https://github.com/devnoname120/codexify/wiki/Context-and-Memory)
+- [AGENTS.md and skills](https://github.com/devnoname120/codexify/wiki/AGENTS-and-Skills)
+- [Diff checkpoints](https://github.com/devnoname120/codexify/wiki/Diff-Checkpoints)
+
+**Reference and operations**
+
+- [CLI reference](https://github.com/devnoname120/codexify/wiki/CLI-Reference)
+- [Configuration](https://github.com/devnoname120/codexify/wiki/Configuration)
+- [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference)
+- [How it works](https://github.com/devnoname120/codexify/wiki/How-It-Works)
+- [Bridging MCP servers](https://github.com/devnoname120/codexify/wiki/Bridging-MCP-Servers)
+- [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model)
+- [Diagnostics and audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging)
+- [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting)
+- [FAQ](https://github.com/devnoname120/codexify/wiki/FAQ)

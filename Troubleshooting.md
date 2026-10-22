@@ -1,112 +1,88 @@
 # Troubleshooting
 
-Common problems and where to look. When in doubt, **read the startup banner** — it reports the effective config, every discovered/bridged MCP server, and every failure.
+Check each layer separately: installation, supervisor, server/tunnel readiness, connector schema, conversation/task selection, and optional browser automation. A green service process does not prove every later layer is ready.
 
----
+## First checks
 
-## The connector doesn't appear / ChatGPT can't reach it
-
-- **Is the server still running?** The process must stay up for connector discovery *and* every tool call. If you started it from the wizard's "start now" step, keep that terminal open.
-- **Native tunnel:** does the banner say **ready**? It reports ready only after `/readyz` passes and a control-plane poll succeeds. If not, check the runtime key and tunnel ID.
-- **Right tunnel ID?** In ChatGPT the connector must select the *same* tunnel ID Codexify reports. Set **Connection type: Tunnel** and **Authentication: None** (native mode).
-- **External mode:** is your proxy up and pointing at port `3000`, with the connector URL ending in `/mcp`?
-
-## Tools are missing or the model won't use them
-
-- **Onboard the chat:** ChatGPT Web isn't reliable about reading `instructions`. Open with *"Call get_agent_brief and follow it for the rest of this chat."* If it drifts, ask for the brief again.
-- **Multi-project:** project-scoped tools are unavailable until you bind a project. Call `set_project_root` (exact path) or `list_projects` (by intent) first. See **[[Multi-Project Mode]]**.
-- **No repository needed:** choose **Chat without a project** in the setup app, or call `set_project_root` with `withoutProject: true`, to get a private scratch workspace. This choice cannot later be changed into a project binding in the same chat.
-- **`import_host_file` gone?** It's removed when `artifactIngress.enabled` is `false`.
-- **No setup/diff/updater cards?** `uiWidgets: false` deliberately removes Codexify's built-in MCP Apps and their widget metadata. The underlying tools remain available.
-- **Large bridged tool set not surfacing?** Some clients (ChatGPT included) won't show many bridged tools — use **gateway mode**. See **[[Bridging MCP Servers]]**.
-
-## A bridged MCP server didn't load
-
-**Check the banner first.** The most common cause is a wrong `command` path:
-
-```text
-Upstream MCP servers:
-  idasql -> FAILED: could not launch 'D:/wrong/path.exe': The system cannot find the path specified.
-```
-
-- A failed upstream is **skipped**, never blocking startup or native tools.
-- `disabled: true` shows as `-> disabled`.
-- OAuth-only servers need a bearer token via `bearerTokenEnvVar` or an env-backed `Authorization` header — OAuth login isn't implemented.
-- Legacy SSE/WebSocket transports are rejected explicitly.
-- Missing plugin-provided servers? The CLI discovery step may have failed — the banner warns. Pass `--codex-cli` to make it mandatory, or set `codexMcp.useCli`.
-
-## A command failed before starting
-
-`exec_command` has no command allowlist or shell-token filter. Check that `cmd` is non-empty, the requested `workdir` stays inside the active project or scratch root, the selected shell exists, and the concurrent-session limit has not been reached. See **[[Security Model]]**.
-
-## Output looks cut off
-
-That's intentional. Tools stop at a budget and say so on the last line:
-
-```
-(showing lines 1-1000 of 4820 — call again with offset=1000 for the rest)
-```
-
-Call again with the named argument (`offset`, etc.). Raise the caps in the `output` block if you must. See **[[Context and Memory]]**.
-
-## The wrong shell is running commands
-
-The shell is picked by name from `$SHELL` (not the host platform). Starting from Git Bash on Windows gets bash; starting from PowerShell gets PowerShell. Override with `exec.defaultShell` or a per-call `shell` argument. Check `get_environment` to see what's active. See **[[Tools Reference]]**.
-
-## A new chat "forgot" everything
-
-- **Task state persists** in `~/.codexify/projects/<name>-<hash>/memory.json`. Single-project chats receive it through `instructions`; multi-project chats receive it after selecting or resuming the same absolute workspace and calling `get_agent_brief`/`recall`. If `memory.enabled` is `false`, nothing is saved.
-- **Multi-project bindings** live in `~/.codexify/conversation-projects/`. A conversation cannot switch projects. To continue the exact current workspace in a new ChatGPT conversation, use the setup app's continuation prompt and its exact `resumePath`; choosing the source project normally may create a different worktree and therefore a different memory namespace. A stale/missing workspace fails closed. Delete the binding file only when you intentionally want to clear it.
-- **Conversation context is separate.** `resumePath` preserves files, index state, HEAD, and project-root-keyed memory, but not chat messages, resident process handles, or the previous conversation's diff checkpoints. Save a `continuation-handoff` note first when the task context matters.
-
-## Two chats are colliding on the same repo
-
-For independent work, use **worktrees**. In multi-project mode with `mode: auto`, a later ordinary binding gets its own managed worktree; `createWorktree: true/false` can override one selection. If you set `mode: never`, force `createWorktree: false`, or continue with `resumePath`, the conversations may share a checkout. `resumePath` intentionally aliases the exact old workspace, so stop editing from the old conversation. See **[[Worktree Isolation]]**.
-
-## The background service or self-update failed
-
-Start with the rotating service log:
-
-```bash
+```sh
+codexify service status
+codexify doctor
 codexify service logs
-codexify service logs -f
+codexify browser status
 ```
 
-- `codexify service enable` starts an installed service; `service install` recreates/updates its definition from the selected config.
-- `self_update` accepts only the standard `~/.codexify/bin` installation and requires `confirm=true` after an explicit update request.
-- A service-supervised successful update intentionally disconnects MCP while the detached worker swaps the executable and restarts the service.
-- After the updated server restarts, open ChatGPT Settings, select the Codexify connector, scroll to the bottom of its tool list, and click **Refresh** so ChatGPT reloads the updated connector schema. The existing conversation can still retain its old model-visible tool set; once setup reports the connector current but the conversation stale, continue in a new conversation.
-- With `uiWidgets: false`, `self_update` does not emit the updater component or component-only changelog payload; follow progress with `codexify service logs -f`.
-- Windows self-update requires the background service; use the release installer first if Codexify was installed another way.
-- A fixed update lock rejects overlapping updates. If an earlier updater really is no longer running, the log identifies the stale lock path and remediation.
+The last command is relevant only when using the companion. `doctor --json` and `service status --json` are read-only machine-readable alternatives. Do not post raw config, owner-chat URLs/tokens, API keys, or unsanitized logs.
 
-## The setup app reports warnings or stale tools
+## Plugin missing or unreachable
 
-- **Check for updates** performs a fresh release check instead of reusing the normal latest-version cache.
-- **Doctor** runs structured diagnostics asynchronously. Healthy automatic results stay hidden; warnings are summarized, failures expand into individual checks, and **Autofix** sends the findings to ChatGPT for remediation.
-- Status is live, not just the setup card's creation-time snapshot. The app calls private `setup_status` after mounting, on activation/focus/page-show, and every 30 seconds while visible. It suppresses cached version actions during an in-flight or failed check; an unknown connector identity is hidden rather than mislabeled stale.
-- **Connector stale:** use the row-local **Refresh** action. The app accepts a connector slug only from a same-origin `asdk_app_<slug>.web-sandbox.oaiusercontent.com` ancestor, then opens the relative `#settings/Plugins/plugin_asdk_app_<slug>:~:text=Information-,Refresh,-Connected` route through ChatGPT's link-opening API; if that sandbox identity is unavailable it falls back to `#settings/Plugins`. Opening settings is not itself proof of refresh — the next `tools/list` records the loaded server version.
-- **Connector current, conversation stale:** the host has reloaded the connector, but this conversation cannot acquire the replacement model-visible schema. Use **Prepare handoff**, copy the continuation prompt, and start a new conversation with the same connector. Clipboard denial merely selects the prompt for manual copying.
+- Confirm the service/tunnel is ready, not merely installed or starting.
+- Confirm the tunnel identity, workspace association, and runtime/app-creator permissions. [Connecting to ChatGPT](https://github.com/devnoname120/codexify/wiki/Connecting-to-ChatGPT) links the current host instructions.
+- For external HTTP, verify authenticated ingress routes to `/mcp` and the auth mode is supported by the host.
+- A missing upstream tool can be an upstream discovery/auth problem rather than a missing Codexify connection. Check the named server's startup result.
 
-## `resumePath` failed
+## Updated server, old tools or old browser behavior
 
-Do not replace it with `path`, select the source checkout, clone, pull, reset, or create a worktree. `resumePath` must be the exact absolute canonical workspace from an existing valid ChatGPT binding under the same multi-project access root. It rejects relative, unrecorded, deleted, wrong-scope, malformed, and metadata-tampered paths, as well as generic transport-only clients. It also rejects a destination conversation already bound to another workspace. Repair or recover the original binding/workspace, or report that exact continuation is no longer possible; silently falling back would risk losing dirty state and loading a different memory namespace.
+Server version, connector schema, conversation schema, and companion build are different things.
 
-## Diagnosing anything else
+1. Wait for update/restart readiness; MCP/plugin discovery can still be loading after reconnect.
+2. Apply any required connector refresh. Settings shows queued/waiting/active state; opening ChatGPT settings alone does not prove completion.
+3. If the connector is current but this conversation has old tools, use its full task continuation prompt in a new ChatGPT conversation.
+4. For browser changes, run `codexify browser install` after the server update, then **Settings → Browser → Stop browser → Start browser**. Inspect the actual reported build in status rather than assuming a server restart replaced the companion.
 
-Turn up logging:
+An explicit Stop browser remains stopped across server restarts. Update/restart maintenance should preserve automatic-start intent. Press Start when you deliberately stopped it. A queued connector refresh shares the browser action queue and can wait while another owned action runs; do not keep pressing Refresh or opening extra tabs.
 
-```bash
-codexify -v --work-dir /path/to/project        # debug
-codexify -vv --work-dir /path/to/project       # trace
-RUST_LOG=codexify=trace,rmcp=warn codexify --work-dir /path/to/project   # protocol level
-```
+## ChatGPT conversation temporarily not accessible
 
-And consider an **[[Audit Logging|audit log]]** to see the exact sequence of tool calls (shapes and timings, no payloads).
+A load-failure page is distinct from expired sign-in. Retry navigates to its exact paired URL, or reloads it once if already open. A healthy open page is reused. Sign-in recovery checks account identity again before sending.
+
+Eligible confirmed-unsent access, sign-in, and editor-insertion failures use **3, 5, 10, 20, 30, and 60 minutes**, plus 0–10% jitter, then stop. Other action classes use different bounded schedules. ChatGPT may separately rate-limit conversation loads; frequent manual retries can make that worse. Cached model choices do not cache a full ChatGPT conversation response.
+
+**Pause retries** retains the error; **Dismiss** clears it and cancels retries. Global **Automatic retries** changes policy immediately. Fresh activity can clear stale goal-only continuation errors, including exhausted ones, without replaying accepted/uncertain user messages. See [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation).
+
+## Materialization is blocking an apparently offline agent
+
+Look for a current connector/file-materialization approval. With auto-approval enabled and matching account, pairing, connector/app, and menu, Codexify selects the conversation-scoped permission. It waits for that existing turn to resume instead of sending another Continue immediately.
+
+The first native tool call can take a minute or two; the resume grace is three minutes plus jitter. Old/unrelated/ambiguous cards are not automatically approved. File materialization defaults off for new resources; a previously issued request or old conversation schema can still show an existing approval.
+
+To avoid future file-resource prompts, keep `artifactEgress.enabled` false, apply the required restart/connector refresh, and start a fresh conversation if its old schema still advertises the export tool. Uploading a screenshot or reading inline text does not require materialization.
+
+## Stop immediately reloads, or sends seem interrupted
+
+Use the updated companion, not just the new server. Stop has up to 20 seconds per click, and confirmation starts its own fresh 20-second window. Genuine stuck-response recovery follows those waits. Send keeps ownership for at least five seconds before the next chat can take the browser. Check the reported runtime build if older behavior persists.
+
+## Wrong project or worktree
+
+Use **Switch to another project**; do not delete binding records as normal navigation. Read the new brief before further project operations. Reusing a listed checkout preserves dirty files; **New from here** copies its current commit, not its uncommitted edits. Registered bases outside the access root require a validated authorized source project.
+
+If an exact `continue_task` or `resumePath` fails, do not silently clone/reset/select another checkout. Recover the original workspace/binding or report that continuation cannot be validated. See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode) and [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory).
+
+## Unread dots or attachment problems
+
+Unread state is shared on the server. Own messages and receipt changes do not create dots. Only displayed incoming entries are acknowledged; a newer entry can remain unread even if you just opened a history page.
+
+For uploads, keep the draft, inspect the actual upload error, and retry the attachment rather than sending a message without it. Clipboard screenshots hide generated names, while dragged/picked files keep their names. Thumbnail caching does not replace the original download. An agent can use `chat_get_attachment` for inline content/local path; materialization is a separate optional feature.
+
+## Tools or files are missing
+
+Read the brief after selection. Check feature switches: ingress controls host-file import, egress controls materialization/export, agent chat controls its tools, and `uiWidgets` controls app presentation/helpers. A legacy `multiProject: false` does not disable selectors. Upstream filters/modes and authorization can also change the schema.
+
+For reads/searches, use the stated offset/limit or narrow the query after truncation. Filesystem worker deadlines and input-scan limits are separate from output caps. Existing ignored paths can sometimes be inspected explicitly, but traversal/symlink escapes remain rejected.
+
+`exec_command` has no command allowlist. Check the recognized installed shell, validated working directory, and session/output limits. It uses pipes; `tty: true` is rejected. A lost response does not prove no side effect occurred.
+
+## Memory or journal seems absent
+
+Check that you selected the expected canonical workspace and read `get_agent_brief`/`recall`. Project notes, task chat, journal, and ChatGPT model context are different stores. `memory.enabled` does not disable chat persistence. Journal rotation preserves archives. New independent worktrees normally have distinct project notes.
+
+Do not clear cursors or overwrite CHAT.md to fix an error. Preserve the transcript and its boundaries, especially with an external editor. A full task continuation keeps task history; workspace-only resumption does not.
+
+## Collect a useful report
+
+Include server and companion versions, OS/architecture, the failing layer, exact error, whether automatic retry is pending, and sanitized logs. New defaults already include payload previews and command audit; inspect them before enabling more disclosure. See [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging).
+
+Use the [issue tracker](https://github.com/devnoname120/codexify/issues). Keep credentials, private conversation URLs, source content, and screenshots containing secrets out of public reports.
 
 ---
 
-## Still stuck?
-
-- **[[FAQ]]** for conceptual questions.
-- [Open an issue](https://github.com/devnoname120/codexify/issues) with your startup banner (redact secrets) and what you expected.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/doctor.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/doctor.rs) · [browser-companion/src/chatgpt-driver.ts](https://github.com/devnoname120/codexify/blob/v2.3.9/browser-companion/src/chatgpt-driver.ts).

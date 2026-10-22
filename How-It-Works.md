@@ -1,135 +1,70 @@
-# How It Works
+# How it works
 
-This page traces Codexify end-to-end: how a request from ChatGPT reaches a tool on your machine, and everything the server does around each call. If you only read one "under the hood" page, read this one.
+ChatGPT chooses tool calls. Codexify receives them through MCP, resolves the selected task/workspace, and runs the implementation locally. The optional browser companion provides a separate UI path for offline sends and verified approvals.
 
----
-
-## The picture
+## Components
 
 ```mermaid
 flowchart LR
-    ChatGPT["ChatGPT Web\n6 Astra Pro"]
-    Tunnel["OpenAI Secure MCP Tunnel"]
-    Client["Official OpenAI\ntunnel-client-runtime\n(supervised)"]
-    Server["Codexify\nMCP Bridge\n127.0.0.1:3000"]
-    Tools["Tool Registry"]
-    WorkDir[("Active project root")]
-    State[("~/.codexify\nplan + notes")]
-    Upstream[("Bridged MCP servers")]
-
-    ChatGPT <-->|"connector calls"| Tunnel
-    Client <-->|"outbound HTTPS"| Tunnel
-    Client <-->|"loopback HTTP /mcp\n+ per-process bearer"| Server
-    Server --> Tools
-    Tools --> WorkDir
-    Tools --> State
-    Tools -.->|"if configured"| Upstream
+    Chat["ChatGPT conversation"] <-->|MCP| Tunnel["OpenAI Secure MCP Tunnel"]
+    Tunnel <-->|Outbound HTTPS| Client["Managed tunnel client"]
+    Client <-->|Authenticated loopback /mcp| Server["Codexify service"]
+    Server --> Tools["Native tools and MCP bridge"]
+    Tools --> Workspace["Selected project / worktree / scratch"]
+    Server --> State["Private task state"]
+    Owner["Private owner chat"] <-->|Loopback token API| Server
+    Server <-->|Owned browser action queue| Companion["Isolated browser companion"]
+    Companion --> Chat
 ```
 
-The key property: **traffic is outbound-only**. Codexify listens on `127.0.0.1`. The tunnel client dials *out* to OpenAI over HTTPS and forwards tunnel traffic back to the authenticated loopback endpoint. No inbound port is opened, and there's no public URL.
+Without a native tunnel, an authenticated external proxy can reach the HTTP MCP listener. Owner chat remains a separate loopback service. Workspace selection is not a transport mode: it is available with either connection style.
+
+## Startup and configuration
+
+The server selects and validates configuration, applies CLI overrides, migrates old schemas with backup when appropriate, discovers optional MCP upstreams, and prepares its listeners/state. A native tunnel uses the pinned checksum-verified official runtime and is ready only after readiness and control-plane checks succeed.
+
+Configured MCP/plugin discovery and companion readiness can take time after the server process appears. Update/restart UI tracks those stages; a running service supervisor alone is not proof that all tools are ready.
+
+Normal startup can clean eligible old managed worktrees. Dirty or referenced worktrees are preserved. Optional upstream failures are reported rather than silently advertised as ready.
+
+## Conversation, task, and workspace
+
+Stable ChatGPT conversation metadata identifies the physical caller. Codexify hashes identity for persisted lookup and resolves the stable task owner, authorization grant, and selected workspace. Generic MCP clients fall back to transport-scoped identity for features needing a caller.
+
+An unselected conversation receives a project/scratch picker and selection guidance. `list_projects` does not bind automatically. `set_project_root` selects a valid root; an explicit UI switch retains previous records and requires a fresh brief. Full `continue_task` handoff changes physical ownership while preserving the logical task.
+
+## A tool request
+
+1. Validate the MCP request, conversation authorization, and current owner.
+2. Resolve workspace/selection state and require the new brief after a switch.
+3. Validate the tool's input and applicable path, resource, worker, and concurrency limits.
+4. Capture a required diff baseline before mutation.
+5. Run the native tool or resolved upstream call with cancellation and output limits.
+6. Add relevant chat messages/notices, structured results, or app-only presentation metadata.
+7. Record configured diagnostics/audit events and return the result.
+
+`exec_command` is unrestricted shell execution; its starting directory is not a sandbox. Filesystem workers and checkpoint helpers have separate resource/time budgets. See [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference) and [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model).
+
+## Chat delivery and automation
+
+Online messages use `CHAT.md`, chat tools, and native tool-result delivery. Queue mode keeps future requests private until eligible release. `chat_await` means user input is needed; `turn_completed` means the current request is finished unless a goal still requires work.
+
+Offline eligibility can queue a browser action for a verified pairing. The shared companion navigates only as needed, verifies account/model/connector, handles a current approval before considering continuation, and proves semantic submission acceptance. Stop and confirmation each have up to 20 seconds to settle; Send has a five-second ownership hold. It releases the queue after submission rather than observing the whole response forever.
+
+Error retry state is persisted. A deliberate user pause/dismiss or global retry disable is honored. Fresh native activity can retire stale goal-only continuation failures. Accepted/uncertain user messages are not treated as unsent and automatically repeated.
+
+## Connector schema state
+
+The server, connector, and current conversation can carry different schema versions. Native tunnel routes track the version actually served by `tools/list` per tunnel, including anonymous discovery; external routes use identifiable caller scope. Widget polling and opening settings do not count as refresh.
+
+A connector refresh updates host discovery. An old conversation can still need a new-chat continuation because its model-visible schema is cached. Schema-affecting edits queue a debounced refresh, with restart-required changes waiting for restart first.
+
+## Persistent and transient state
+
+Project notes/plans, task chat/journal, bindings, automation/goal/retry records, attachments/thumbnails, analytics, and capability records persist in private metadata. Native exported snapshots can survive restart when materialization is enabled. Resident command processes are in memory; full live task handoff can preserve their ownership, but a server restart cannot preserve a process session as a resident in-memory handle.
+
+See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory), [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation), and [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging).
 
 ---
 
-## 1. Startup
-
-When you run `codexify --work-dir …`, before it accepts any traffic the server:
-
-1. **Reads config.** Loads `codexify.config.json` (or the built-in defaults if missing) and applies CLI-flag overrides. The startup banner reports the effective settings.
-2. **Resolves the mode.** Single-project (default), multi-project (`--multi-project`), and native-tunnel vs legacy/external — see [below](#the-three-connection-modes).
-3. **Discovers MCP upstreams.** Reads `$CODEX_HOME/config.toml` (read-only) for `[mcp_servers.*]`, optionally enriches via `codex mcp list/get --json`, then applies your `mcpServers` overlays. Each upstream is connected and its tools listed. The banner names every one — including failures. See **[[Bridging MCP Servers]]**.
-4. **Installs/verifies the tunnel runtime** (native mode only). Downloads the pinned official client if absent, checks it against an embedded SHA-256, and starts it. The server reports ready only after `/readyz` passes and a control-plane poll succeeds.
-5. **Sweeps stale worktrees** (multi-project). Removes old, clean, unreferenced managed worktrees beyond `keepCount`. See **[[Worktree Isolation]]**.
-
-## 2. A conversation connects (the `initialize` handshake)
-
-When ChatGPT (or any MCP client) opens a session, the server returns an `initialize` response. Its `instructions` field is where Codexify layers Codex's operating brief, in Codex's own order, each part outranking the one above it:
-
-1. **The agent brief** — how to behave (edit carefully, `apply_patch` over rewrites, respect the dirty-worktree rules, keep a plan, report concisely). Ported from Codex's own prompt.
-2. **The environment** — OS, shell, work directory, unrestricted command authority, and process-session limits.
-3. **Saved state** — the plan and notes from earlier work, if any. See **[[Context and Memory]]**.
-4. **The skill catalogue** — what this project and user know how to do, if any skills are installed. See **[[AGENTS and Skills]]**.
-5. **`AGENTS.md`** — the project speaking for itself, behind a `--- project-doc ---` marker.
-
-Because `instructions` is rebuilt per session, editing `AGENTS.md` or adding a skill takes effect on the next connection — no restart needed.
-
-> **Important:** no client is *obliged* to show `instructions` to its model, and ChatGPT Web isn't reliable about it. That's why `get_agent_brief` returns the identical string on demand. Opening a chat with *"Call get_agent_brief and follow it for the rest of this chat"* is the reliable way to onboard. See **[[Connecting to ChatGPT]]**.
-
-### Connector-schema reload tracking
-
-When an identifiable ChatGPT caller requests `tools/list`, Codexify records the exact running package version that served the schema. The record is keyed by a SHA-256-derived caller identity from `openai/subject` plus optional `openai/organization`, then scoped to the native tunnel ID or external HTTP work-directory/port endpoint. It therefore spans conversations for the same ChatGPT caller and connector while separating accounts, organizations, and Codexify endpoints. Anonymous discovery is deliberately not attributed.
-
-Only the version string is stored, under `~/.codexify/connector-schemas/<endpoint-hash>/<caller-hash>`, with private directory permissions on Unix and atomic replacement. The in-memory observation remains usable even if persistence fails. This is UI bookkeeping, not authorization.
-
-The setup app calls the private `setup_status` helper with the version embedded in that conversation's setup card. Codexify can then distinguish:
-
-- the running server, recorded connector schema, and conversation card all current;
-- a connector whose last `tools/list` version is older than the server, requiring ChatGPT's **Refresh** control; and
-- a connector already refreshed to the server version while the current conversation/card remains older, requiring a new conversation.
-
-Polling `setup_status` never counts as a schema reload; only `tools/list` does.
-
-## 3. A tool call arrives
-
-For each tool call, the server:
-
-1. **Identifies the owner.** For ChatGPT calls carrying `_meta["openai/session"]`, work is scoped to that **hashed conversation identity** — so bindings, memory, diff checkpoints, and `exec_command` sessions survive the connector swapping transports mid-chat. Clients without that metadata fall back to a per-transport-session scope.
-2. **Resolves the active project root.** `--work-dir` in single-project mode; the conversation's selected root in multi-project mode. Until a root is bound in multi-project mode, project-scoped tools are unavailable and say why.
-3. **Guards the path.** Every filesystem tool resolves paths through a guard that rejects anything outside the active project root — after canonicalization, so `..` and symlinks can't escape.
-4. **Applies runtime boundaries.** `exec_command` passes every non-empty command to the selected shell without executable filtering. Working-directory validation, session limits, idle expiry, and output limits still apply.
-5. **Initializes diff state** (first project-scoped call). Captures the checkout as the agent first sees it, before any write — the immutable `project-open` baseline. See **[[Diff Checkpoints]]**.
-6. **Runs the tool**, bounds the result, and appends a truncation notice when it hit a cap.
-7. **Records an audit event** if `--audit` is set — hashes, timings, sizes, redacted argument shape. See **[[Audit Logging]]**.
-
-## 4. Bounded output
-
-Any tool that could return unbounded text stops at a budget and says so on its last line, naming the argument that continues:
-
-```
-(showing lines 1-1000 of 4820 — call again with offset=1000 for the rest)
-```
-
-That last line matters as much as the cap — silent truncation reads as "that was the whole file", which is worse than no cap. `read_file` has a byte ceiling as well as a line one (a minified bundle is one line, megabytes long). `exec_command` and `grep` are bounded too, ported that way from Codex.
-
-## 5. State that outlives the chat
-
-ChatGPT's window is smaller than most real tasks, and a new chat starts blank. Codexify keeps what's expensive to rediscover:
-
-- `remember` writes one keyed note; `recall` returns the notes plus the current plan; `update_plan` persists the plan itself.
-- State lives in `~/.codexify/projects/<name>-<hash>/memory.json`, keyed by the absolute project root — **never inside your repo**.
-- In single-project mode, the saved plan and notes are already in front of a new conversation via `instructions`. In multi-project mode they arrive from `get_agent_brief` after the project is selected.
-- In multi-project mode, a setup-card continuation can bind a new ChatGPT conversation to the exact previously recorded checkout, managed worktree, or persistent scratch root through `set_project_root.resumePath`. Because the absolute root is unchanged, the same plan/notes and dirty filesystem state remain available. Chat history, resident command sessions, and conversation-keyed diff checkpoints do not transfer.
-
-Full detail in **[[Context and Memory]]**.
-
----
-
-## The three connection modes
-
-| Mode | Binds | Endpoint | Auth | When |
-|------|-------|----------|------|------|
-| **Native OpenAI tunnel** | `127.0.0.1` only | routed via tunnel | random per-process bearer (loopback hop); `/readyz` gate | Recommended. No public URL, no inbound port. |
-| **Legacy / external** | `0.0.0.0:3000` | `/mcp`, `/health` | you provide it (proxy, `--api-key`) | Local clients, or an explicitly authenticated reverse proxy/tunnel. |
-| **Multi-project** | (either of the above) | same | per-conversation project binding | One server, many repos beneath an access root. |
-
-Native and multi-project compose — you can run `--multi-project` behind the native tunnel. What multi-project changes is *project selection*, not the transport. See **[[Multi-Project Mode]]** and **[[Connecting to ChatGPT]]**.
-
----
-
-## A full example, start to finish
-
-1. You run `codexify --work-dir ~/code/myapp` with an `openaiTunnel` block configured.
-2. Codexify verifies/starts the tunnel client, connects any bridged MCP servers, and reports ready.
-3. In ChatGPT (Developer mode), you enable the connector for that tunnel and open a chat: *"Call get_agent_brief and follow it for the rest of this chat. Task: fix the failing test in auth.rs."*
-4. ChatGPT calls `get_agent_brief`, receives the environment + `AGENTS.md` + any saved plan, and starts working the way Codex would.
-5. It calls `grep`, `read_file`, `apply_patch`, `exec_command` — all pinned to `~/code/myapp`, all bounded, all optionally audited.
-6. It calls `show_diff` to show you exactly what it touched, and `git_commit` / `git_push` when you approve.
-7. You close the chat. The plan and notes persist. In single-project mode a new chat receives them through the brief; in multi-project mode it first selects a workspace or resumes the exact recorded one, then calls `get_agent_brief`/`recall`.
-
----
-
-## See also
-
-- **[[Tools Reference]]** — the tools invoked in step 3.
-- **[[Security Model]]** — the boundary enforced in step 3.
-- **[[Diff Checkpoints]]** — the snapshot from step 5.
-- **[[Context and Memory]]** — the persistence from step 5.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/server.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/server.rs) · [src/agent_automation/supervisor.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/agent_automation/supervisor.rs).

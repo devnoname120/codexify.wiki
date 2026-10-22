@@ -1,63 +1,77 @@
 # FAQ
 
-Short answers to common questions. Each links to the page with the full story.
+## What is Codexify?
+
+A local MCP service that gives a ChatGPT conversation programming tools on your machine. ChatGPT reasons; Codexify runs files, commands, Git, diffs, skills, and configured upstream tools. The private owner interface adds persistent chats and optional browser-assisted goals. See [Home](https://github.com/devnoname120/codexify/wiki/Home).
+
+## Does it consume Codex quota or remove ChatGPT limits?
+
+The ordinary ChatGPT Chat workflow does not start a Codex/Work agent. It still uses the selected ChatGPT model's allowance and is subject to OpenAI's account/service limits. Calling another metered service through a tool can incur that service's normal usage. There is no guaranteed unlimited model access.
+
+## Is a particular paid plan sufficient?
+
+Custom MCP plugin access and native tunnel permissions must both be available to the account/workspace. They are separate permissions, so an old fixed plan table is not a reliable setup prerequisite. Follow [Connecting to ChatGPT](https://github.com/devnoname120/codexify/wiki/Connecting-to-ChatGPT).
+
+## Do I need Rust or Codex installed?
+
+No Rust toolchain is needed for release binaries. Codex is optional: Codexify can read its existing user config for MCP/project/skill discovery and optionally use the CLI, but explicit configuration works without it. Source builds need Rust; see [Installation](https://github.com/devnoname120/codexify/wiki/Installation).
+
+## Does it expose my computer publicly?
+
+The recommended tunnel connection is outbound-only, with a local authenticated MCP listener. The owner interface is also loopback-only. External HTTP mode needs your own authenticated ingress. None of these replace OS isolation from a connector user who can run unrestricted commands. See [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model).
+
+## Can I switch projects in one conversation?
+
+Yes, using the setup card's **Switch to another project**. The agent must read the new brief. Running commands stay in their original directory; pending messages retain their destinations. The legacy statement that every conversation must remain bound forever is obsolete. See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode).
+
+## Can I create a worktree based on another worktree?
+
+Yes. Choose **Worktrees → New from here**, or a validated registered base with the worktree choice enabled. The new checkout starts at that base's current commit, without copying its uncommitted files. Selecting the checkout name itself reuses it. See [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation).
+
+## How do I continue in a fresh ChatGPT conversation?
+
+Use the generated full continuation prompt and `continue_task`. It transfers the existing task and retires its old physical owner. The legacy `resumePath` option only reuses the workspace; it does not transfer chat/process/diff ownership. See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory).
+
+## Where are the chat controls, and why does Return queue?
+
+Run `codexify chat` for the private owner interface. Queue is the default mode; Steer is immediate. While the agent waits for your answer, Return and the modified Return send the answer directly. See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
+
+## Are unread dots shared across browsers?
+
+Yes. Owner read positions persist on the server. Your own messages, tool calls, and receipt changes do not create unread dots. This is distinct from the agent's read cursor.
+
+## Why is file materialization unavailable?
+
+It defaults off because ChatGPT may request confirmation for generated downloadable files. Ordinary chat attachments, inline text/images, and local inspection still work. Enable `artifactEgress.enabled` only when you want native exports and file-resource results, then apply the required restart/schema refresh. See [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference).
+
+## Why did an update leave older browser behavior?
+
+The server and companion are separate installations/processes. An older protocol-compatible companion can remain running. Update the server, run `codexify browser install`, then Stop/Start browser in global settings. See [Installation](https://github.com/devnoname120/codexify/wiki/Installation).
+
+## Why do retries reload an already-open ChatGPT conversation?
+
+A known access/sign-in/no-composer failure needs a fresh load; healthy pages are reused. Rechecking the same failed document would fail forever. Auth/account checks still precede Send. See [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation).
+
+## Can I pause or dismiss retries?
+
+Yes. Pause retries retains the error; Dismiss clears it and cancels retries. Global Automatic retries controls the policy immediately. The active goal and unsent user messages are not deleted. See [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation).
+
+## What do Thinking hours and achievements measure?
+
+Thinking hours is the stats card label for estimated active time, not private reasoning or billed usage. Statistics supports Today/1 day through Lifetime; seven days is default. See [Analytics](https://github.com/devnoname120/codexify/wiki/Analytics).
+
+## How many tools are available?
+
+The v2.3.9 default registry has 47 model-visible native tools plus 15 app-only helpers before upstream imports. Materialization adds an export tool; disabled features, authorization, widgets, and MCP exposure change the surface. Use the live schema and [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference), not the old single-project/multi-project counts.
+
+## Why are there logs without an explicit audit filename?
+
+New defaults enable audit, redacted command previews, and Info-level payload logging. The audit destination is chosen automatically. Existing explicit opt-outs survive upgrades. [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging) shows how to disable each surface.
+
+## Is Codexify an official OpenAI product?
+
+No. It is an independent MIT-licensed project using MCP and the official tunnel runtime. The browser companion is an unofficial UI integration. [Report issues](https://github.com/devnoname120/codexify/issues) with sanitized diagnostics.
 
 ---
 
-**What is Codexify, in one sentence?**
-A local MCP bridge server that lets ChatGPT Web models, including 6 Astra Pro, call tools on your machine — read/write files, run commands, git, search, patch, drive processes — pinned to a directory you choose, over an outbound-only tunnel with no public URL. See **[[Home]]**.
-
-**Do I need to know Rust?**
-No. You run a prebuilt binary and edit a JSON config. Rust only matters if you build from source. See **[[Installation]]**.
-
-**Does it open a port on my machine?**
-Not in native tunnel mode — it binds `127.0.0.1` and the tunnel client dials *out* to OpenAI. Only the legacy/external mode binds `0.0.0.0:3000`, and that must sit behind your own authenticated proxy. See **[[How It Works]]** and **[[Security Model]]**.
-
-**Is it safe to point at any folder?**
-Treat everything the service account can access as reachable by whoever can use the connector. `exec_command` is always unrestricted and has no command allowlist or operating-system sandbox. **Don't run it as an account with access you do not intend to expose.** See **[[Security Model]]**.
-
-**How many tools does ChatGPT get?**
-34 in default single-project mode and 36 in multi-project mode. Four are private app-only helpers: `check_for_updates`, `setup_status`, `doctor`, and `self_update_status`, leaving 30 and 32 model-visible tools respectively. Disabling `artifactIngress` or `artifactEgress` removes one native tool each; configuring `conversationAuthToken` adds the model-visible `setup` gate. Bridged MCP exposure can add more tools. See **[[Tools Reference]]**.
-
-**Why does my chat "forget" the plan between sessions?**
-It shouldn't — task state persists in `~/.codexify/projects/…/memory.json` and returns via `instructions` or one `recall`. If it truly forgets, `memory.enabled` may be `false`, or you're in a brand-new multi-project chat that hasn't selected its project yet. See **[[Context and Memory]]**.
-
-**Can I continue a long task in a new ChatGPT conversation without losing a dirty workspace?**
-Yes. Once the connector has been refreshed but the current conversation still uses the older schema, the setup app offers **Prepare handoff** and a copyable continuation prompt. The new conversation calls `set_project_root` with the exact `resumePath`, then `get_agent_brief` and `recall`. This reuses the recorded checkout, managed worktree, or scratch workspace unchanged; it does not transfer chat history, running command sessions, or the old conversation's diff cursor. See **[[Connecting to ChatGPT]]** and **[[Context and Memory]]**.
-
-**Why is the model rewriting files instead of patching them?**
-It didn't read the agent brief. Open the chat with *"Call get_agent_brief and follow it for the rest of this chat."* The brief carries Codex's editing constraints (`apply_patch` over rewrites, dirty-worktree rules, etc.). See **[[Connecting to ChatGPT]]**.
-
-**Can one server handle several repositories?**
-Yes — `--multi-project` turns `--work-dir` into an access root and each chat selects its own project. See **[[Multi-Project Mode]]**.
-
-**Can two chats work on the same repo at once?**
-Yes, safely — managed worktrees give the second chat its own checkout. See **[[Worktree Isolation]]**.
-
-**How do I show ChatGPT only what changed?**
-`show_diff` with `since: "last_diff"` (incremental, and the default) or `"project_open"` (full task diff). With the default `uiWidgets: true`, compatible connectors render an interactive diff card; with `uiWidgets: false`, the tool still returns the concise text summary and maintains checkpoints but skips widget metadata and patch generation. See **[[Diff Checkpoints]]**.
-
-**Can I use my other MCP servers through this?**
-Yes — Codexify aggregates local stdio and remote Streamable HTTP servers, can auto-import them from Codex's config, and proxies `resource_link` results through opaque bounded capabilities so downloadable upstream resources work too. See **[[Bridging MCP Servers]]**.
-
-**Where do I put the OpenAI runtime key?**
-Never as a literal in config — use `env:NAME` or `file:/path` via `openaiTunnel.apiKeyRef`. Use a *restricted* key (Tunnels Read + Use), not an admin key. The wizard stores it in a locked-down `file:` reference. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.
-
-**Can I record what ChatGPT did?**
-Yes — `--audit <file>` writes a privacy-preserving JSONL log (hashes, timings, sizes, redacted argument shapes; no payloads). See **[[Audit Logging]]**.
-
-**Does it modify Codex's own config?**
-No. It *reads* `$CODEX_HOME/config.toml` (for MCP servers and project candidates) but never rewrites it. See **[[Bridging MCP Servers]]** and **[[Multi-Project Mode]]**.
-
-**Which OSes are supported?**
-Windows, macOS, and Linux natively — no WSL or POSIX-emulation layer. Prebuilt binaries cover x64 and arm64. See **[[Installation]]**.
-
-**Why does `exec_command` behave non-interactively?**
-It runs with plain pipes, not a PTY (`tty: true` is rejected). Programs that only enable interactive behaviour on a real terminal will act as if piped. See **[[Tools Reference]]**.
-
-**Is this affiliated with OpenAI?**
-No. Codexify is an independent open-source project (MIT) that ports Codex's tool schemas and behavioural brief and uses OpenAI's official tunnel client. It still requires your own ChatGPT subscription.
-
----
-
-Didn't find it? Check **[[Troubleshooting]]** or [open an issue](https://github.com/devnoname120/codexify/issues).
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/config.rs) · [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/registry.rs).

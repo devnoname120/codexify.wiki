@@ -1,59 +1,48 @@
 # Codexify
 
-**Let ChatGPT Web models, including 6 Astra Pro, work on the code on your own machine — safely, over an outbound-only tunnel, with no public URL.**
+Codexify connects an ordinary ChatGPT conversation to tools running on your computer: files, shell commands, Git, diffs, skills, and other MCP servers. ChatGPT supplies the reasoning; Codexify executes tool calls locally. This workflow uses the ChatGPT conversation's allowance rather than starting a Codex or Work agent. OpenAI's account, model, and service limits still apply.
 
-Codexify is a local [MCP](https://modelcontextprotocol.io) bridge server. It runs on your computer, exposes a curated set of tools (read/write files, run shell commands, git, search, patching, long-running processes, and more), and connects those tools to ChatGPT through OpenAI's native [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). ChatGPT can then act on your project the way [Codex](https://github.com/openai/codex) does — patch files in place, drive interactive processes, and keep a plan across a task. Structured filesystem tools stay pinned to the selected workspace; shell execution is deliberately unrestricted and has the service account's full authority.
+The recommended connection uses an outbound OpenAI Secure MCP Tunnel. A private owner interface adds persistent chats, queued messages, attachments, goals, browser-assisted continuation, and analytics.
 
-This wiki is for **people who run the server** — no Rust knowledge required. It takes you from installation, through every command-line argument, to exactly what happens on each tool call.
-
----
+**Codexify runs commands with the permissions of your OS account.** Workspaces and Git worktrees organize access and edits; they are not an OS sandbox. Read the [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model) before connecting sensitive projects.
 
 ## Start here
 
-| If you want to… | Read |
-|---|---|
-| Get running in five minutes | **[[Quick Start]]** |
-| Install the binary | **[[Installation]]** |
-| Understand every flag and command | **[[CLI Reference]]** |
-| Understand every config option | **[[Configuration]]** |
-| Know what ChatGPT can actually do | **[[Tools Reference]]** |
-| Understand what happens end-to-end | **[[How It Works]]** |
-| Connect it to ChatGPT | **[[Connecting to ChatGPT]]** |
+| Task | Guide |
+| --- | --- |
+| Install or upgrade | [Installation](https://github.com/devnoname120/codexify/wiki/Installation) |
+| Connect your first conversation | [Quick start](https://github.com/devnoname120/codexify/wiki/Quick-Start) |
+| Configure tunnels and the ChatGPT plugin | [Connecting to ChatGPT](https://github.com/devnoname120/codexify/wiki/Connecting-to-ChatGPT) |
+| Open the private chat interface | [Agent chat and goals](https://github.com/devnoname120/codexify/wiki/Agent-Chat) |
+| Enable offline continuation and automatic recovery | [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation) |
+| Explore usage and share a stats card | [Analytics](https://github.com/devnoname120/codexify/wiki/Analytics) |
+| Find a command or setting | [CLI reference](https://github.com/devnoname120/codexify/wiki/CLI-Reference), [Configuration](https://github.com/devnoname120/codexify/wiki/Configuration) |
+| Diagnose a problem | [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting), [FAQ](https://github.com/devnoname120/codexify/wiki/FAQ) |
 
-## Going deeper
+## Work on projects
 
-- **[[Multi-Project Mode]]** — serve many repositories from one running server.
-- **[[Worktree Isolation]]** — let two chats edit the same repo without colliding.
-- **[[Diff Checkpoints]]** — show ChatGPT the full task diff or only what changed since the last diff.
-- **[[Context and Memory]]** — keep a plan and notes across chats and restarts.
-- **[[AGENTS and Skills]]** — teach ChatGPT your project's conventions and recurring tasks.
-- **[[Bridging MCP Servers]]** — re-expose your other MCP servers through this one.
-- **[[Security Model]]** — what a tool call can reach, and how to bound it.
-- **[[Audit Logging]]** — record who called what, without leaking secrets.
-- **[[Troubleshooting]]** and **[[FAQ]]**.
+Every conversation selects an authorized project, a registered worktree, or a private scratch workspace. The setup picker can switch projects in an existing conversation; the agent must then read the new brief before continuing. Git worktrees isolate concurrent edits. A full task handoff transfers ownership to a new ChatGPT conversation without replacing the workspace.
 
----
+- [Multi-project mode and workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode)
+- [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation)
+- [Diff checkpoints](https://github.com/devnoname120/codexify/wiki/Diff-Checkpoints)
+- [Context, memory, and task continuation](https://github.com/devnoname120/codexify/wiki/Context-and-Memory)
+- [AGENTS.md and skills](https://github.com/devnoname120/codexify/wiki/AGENTS-and-Skills)
 
-## What you get
+## Operate and extend
 
-- **Structured tools that behave the same on Windows, macOS, and Linux** — `read_file`, `write_file`, `glob`, `grep`, `tree`, git operations — cheaper and safer than shelling out.
-- **Codex's own agent tools, faithfully ported** — `apply_patch`, `exec_command`/`write_stdin`, `view_image`, `update_plan`, `clock_*`, `skills_*`.
-- **Codex's behavioural brief** so the client edits carefully instead of rewriting files or running `git reset --hard`.
-- **Bounded output** so a single tool call never floods ChatGPT's context.
-- **Persistent plan and notes** that survive a new chat or a server restart.
-- **Exact-workspace continuation** that can hand a dirty checkout, managed worktree, or projectless scratch workspace to a new ChatGPT conversation without cloning or resetting it.
-- **Provider-agnostic project cloning** in multi-project mode for HTTPS/SSH `.git` URLs, with exact GitHub branch/PR/commit selection.
-- **MCP resource proxying** so downloadable resources returned by bridged servers work through short-lived Codexify capabilities without exposing upstream URIs.
-- **Codex and Claude plugin skills** folded into the same progressive skill catalogue.
-- **Verified self-update** for standard installations, with detached service restart and rollback protection.
-- **Native outbound tunnel** — the server listens only on `127.0.0.1`, protects itself with a random per-process token, and never opens an inbound port.
+- [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference) — native tools, optional features, and app-only controls.
+- [How it works](https://github.com/devnoname120/codexify/wiki/How-It-Works) — transport, task identity, execution, and persistence.
+- [Bridging MCP servers](https://github.com/devnoname120/codexify/wiki/Bridging-MCP-Servers) — reuse configured stdio and Streamable HTTP servers.
+- [Diagnostics and audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging) — current logging defaults, redaction, and how to turn logging off.
+- [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model) — credentials, shell authority, browser permissions, and file resources.
 
-## One-line mental model
+## Current baseline
 
-> You point Codexify at a directory. Structured tools use that workspace boundary, while shell commands run unrestricted as the service account. Every call runs on your machine, and you can inspect, bound, and audit its activity.
+These guides describe **v2.3.9**, reviewed on **22 October 2026**. Existing explicit settings survive upgrades, so an older installation can legitimately differ from the defaults described here. ChatGPT's labels and account permissions can change independently of Codexify.
 
-Read **[[Security Model]]** before pointing it at anything sensitive.
+[Latest release](https://github.com/devnoname120/codexify/releases/latest) · [Source repository](https://github.com/devnoname120/codexify) · [Project website](https://codexify.dev/)
 
 ---
 
-*Codexify is a Rust rewrite of the original Bun + TypeScript implementation, built on tokio + axum and the official `rmcp` SDK. It's open source under the MIT license.*
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [README.md](https://github.com/devnoname120/codexify/blob/v2.3.9/README.md) · [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/registry.rs).

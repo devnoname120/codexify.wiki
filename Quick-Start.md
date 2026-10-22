@@ -1,11 +1,11 @@
-# Quick Start
+# Quick start
 
-For a normal installation, install the release first and then run the guided wizard. Manual foreground startup remains available when you do not want the background service.
+## 1. Install
 
-Linux and macOS:
+macOS/Linux:
 
-```bash
-curl -qfsSL https://codexify.dev/install.sh | sh
+```sh
+curl -q -fsSL https://codexify.dev/install.sh | sh
 ```
 
 Windows PowerShell:
@@ -14,102 +14,75 @@ Windows PowerShell:
 powershell -ExecutionPolicy ByPass -c "irm https://codexify.dev/install.ps1 | iex"
 ```
 
-Restart the terminal after installation so `~/.codexify/bin` is on `PATH`.
+Open a new terminal, then run:
 
----
-
-## The guided wizard (recommended)
-
-```bash
+```sh
 codexify quickstart
 ```
 
-From a source checkout:
+The wizard asks for your project access root, guides you through the native tunnel and runtime key, saves the configuration, and installs or restarts the background service. It prints the current ChatGPT connection instructions. See [Installation](https://github.com/devnoname120/codexify/wiki/Installation) for manual and source installs and [Connecting to ChatGPT](https://github.com/devnoname120/codexify/wiki/Connecting-to-ChatGPT) for account/tunnel permissions.
 
-```bash
-cargo run --release -- quickstart
+## 2. Connect the plugin
+
+Create and install the custom MCP plugin using the tunnel selected by quickstart. Keep the Codexify service running. Use a regular ChatGPT **Chat** with the plugin selected; this workflow does not start a Codex or Work agent.
+
+If you configured `conversationAuthToken`, follow the printed instruction to call `setup` with the exact `ref` before other tools. Do not post that value in issues or screenshots.
+
+## 3. Select a workspace
+
+Use the setup card to choose a project, an existing worktree, a Git URL, or **Chat without a project**. An ordinary greeting does not select scratch automatically. The worktree checkbox controls whether a new checkout is created.
+
+Start with a read-only request:
+
+```text
+Call get_agent_brief and follow the project's instructions.
+Explain how this project is organized. Do not change any files.
 ```
 
-The wizard walks you through everything:
+Then ask for a concrete task:
 
-1. **Which directory ChatGPT may access**, and whether it's a single project or a multi-project *access root* (see **[[Multi-Project Mode]]**).
-2. **Creating an OpenAI Secure MCP Tunnel** — it prints the exact OpenAI Platform link.
-3. **Entering the tunnel ID and a restricted runtime API key.** The key is typed without terminal echo and stored in a dedicated per-tunnel file under `~/.codexify/openai-tunnel/credentials/`. On Unix, that directory and file are locked to your user. Your config receives only a `file:` *reference* — never the key itself — and any unrelated settings already in that file are preserved. By default the wizard writes the **user-level** config at `~/.codexify/codexify.config.json` (honoring `CODEXIFY_CONFIG` if set); pass `--config` to write elsewhere.
-4. **Creating the matching ChatGPT developer-mode connector** — it prints the ChatGPT link and the exact values to enter.
-5. **Starting or restarting Codexify.** If the release installer registered the background service, quickstart updates its config and restarts it automatically. Otherwise the wizard can start Codexify in the current terminal; keep that foreground process running while using the connector.
-
-Useful flags:
-
-```bash
-codexify quickstart --config /path/to/codexify.config.json   # write elsewhere (default: ~/.codexify/codexify.config.json)
-codexify quickstart --work-dir /path/to/project           # change the directory shown first
+```text
+Fix the failing test, run it again, and show me the diff. Do not commit yet.
 ```
 
-That's the whole setup. Jump to **[[Connecting to ChatGPT]]** to finish the ChatGPT side, then open a chat with:
+Use **Switch to another project** in setup when needed; the agent must reload the new brief before resuming project work. See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode) and [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation).
 
-```
-Call get_agent_brief and follow it for the rest of this chat.
+## 4. Open agent chat
 
-Task: <what you want done>
+Agent chat is enabled by default. Run this on the service computer:
+
+```sh
+codexify chat
 ```
+
+Open the printed private URL. Do not share it: its fragment is an access credential. The interface lists persisted chats, messages, attachments, receipts, goals, settings, and statistics. The default listener is `127.0.0.1:3120`, separate from the MCP tunnel.
+
+Messages default to **Queue**. When the agent asks for an answer, Return sends your answer immediately. Shift+Return inserts a newline; Cmd+Return on macOS or Ctrl+Return elsewhere uses the other send mode for one message. See [Agent chat and goals](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
+
+## 5. Optional offline continuation
+
+For automatic sends to an offline ChatGPT conversation:
+
+```sh
+codexify browser install
+codexify browser login
+codexify browser status
+```
+
+Set the **exact plugin/connector name** in global Browser settings, pair the intended ChatGPT conversation URL, and complete its verification call. Automation is configured on by default, but requires the installed, signed-in companion and verified pairing to work. ChatGPT Project placement is optional.
+
+While the agent is online, messages use the normal chat tools. When it becomes offline, pending messages or an active goal can use the shared browser queue. See [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation) for pairing, retries, and their limits.
+
+## 6. Check the installation
+
+```sh
+codexify service status
+codexify doctor
+codexify browser status
+```
+
+The last command is relevant only if using the companion. [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting) separates service, tunnel, startup, sign-in, pairing, connector-schema, and conversation errors.
 
 ---
 
-## Manual start (native tunnel)
-
-If you'd rather not use the wizard:
-
-1. Create a tunnel ID in [OpenAI Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels).
-2. Create a restricted [runtime API key](https://platform.openai.com/settings/organization/api-keys) whose principal has Tunnels **Read** + **Use** for that tunnel. Keep admin credentials separate.
-3. Add the project root and tunnel to `~/.codexify/codexify.config.json` (or another explicitly selected config):
-
-   ```json
-   {
-     "workDir": "/absolute/path/to/your/project",
-     "openaiTunnel": {
-       "tunnelId": "tunnel_0123456789abcdef0123456789abcdef",
-       "apiKeyRef": "env:CONTROL_PLANE_API_KEY"
-     }
-   }
-   ```
-
-4. Export the runtime key and start in the foreground, or install/restart the background service:
-
-   ```bash
-   export CONTROL_PLANE_API_KEY='...'
-   codexify --work-dir /path/to/your/project
-   ```
-
-On first use, Codexify downloads the pinned runtime-only build of OpenAI's official tunnel client, **verifies the archive against a SHA-256 embedded in this build**, and installs it under `~/.codexify/openai-tunnel/`. It reports ready only after the runtime's `/readyz` check succeeds and a control-plane poll shows healthy. See **[[Connecting to ChatGPT]]** for the ChatGPT-side steps.
-
----
-
-## Manual start (local / external tunnel)
-
-Without an `openaiTunnel` block, the server keeps its legacy behavior — it binds `0.0.0.0:3000`, serves MCP at `/mcp`, and serves `/health`:
-
-```bash
-codexify --work-dir /path/to/your/project
-```
-
-This is for local clients or an **explicitly authenticated** reverse proxy/tunnel you put in front of it. **Do not publish this mode without authentication and network-level access controls** — read **[[Security Model]]** first.
-
----
-
-## Serving many projects at once
-
-Point the server at a common parent directory and enable multi-project mode:
-
-```bash
-codexify --work-dir /path/to/projects --multi-project
-```
-
-Now `--work-dir` is an *access root*, and each ChatGPT conversation picks a project or private scratch workspace through the setup app or `set_project_root` / `list_projects`. The app's worktree checkbox overrides placement for that selection without changing configuration. Full details, including exact-workspace continuation into a new conversation, are in **[[Multi-Project Mode]]**.
-
----
-
-## What to read next
-
-- **[[CLI Reference]]** — every flag and command.
-- **[[Configuration]]** — every `codexify.config.json` option.
-- **[[How It Works]]** — what happens on each tool call.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/quickstart.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/quickstart.rs) · [src/owner_chat.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/owner_chat.rs).

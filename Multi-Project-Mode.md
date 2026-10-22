@@ -1,126 +1,86 @@
-# Multi-Project Mode
+# Workspace selection and multi-project mode
 
-By default the server is pinned to one project: `--work-dir` *is* the project root, and every tool resolves against it. **Multi-project mode turns `--work-dir` into an *access root*** — a directory beneath which each conversation selects its own project — so one running server can serve many repositories without a process per repo.
+Every conversation can select a project, worktree, or private scratch workspace. The legacy `multiProject` key and `--multi-project` flag are accepted for compatibility, but cannot turn selection off in v2.3.9. The historical page URL is retained so existing links still work.
 
-Enable it with `--multi-project` or `"multiProject": true`.
-
-```bash
-codexify --work-dir /path/to/projects --multi-project
-```
-
-One static `codexify.config.json` is still read once at startup; selection changes only the *effective work directory* the project tools use, never the server configuration itself.
-
----
-
-## How a conversation binds
-
-Each conversation binds a workspace **exactly once** through `set_project_root`. An ordinary new binding selects either a project (`path`) or a private scratch workspace (`withoutProject: true`); a continuation binding instead reuses an exact previously recorded workspace (`resumePath`). When the intended new project isn't known, `list_projects` provides a search step first. The `setup` app presents the ordinary choices as a searchable picker, with **Chat without a project** first and a worktree checkbox before the project results.
-
-- **Ordinary path rules.** `path` is relative to the access root or absolute, but its canonical target must be an existing directory *inside* that root. Traversal (`..`) and symlink escapes are rejected *after* canonicalization, so a link pointing outside can't smuggle a selection past the check.
-- **Git repository URLs.** `path` may instead be a provider-agnostic HTTPS or SSH clone URL ending in `.git`, including GitLab and SCP-style SSH forms such as `git@gitlab.com:group/repository.git`. GitHub additionally accepts repository-root URLs without `.git` plus HTTPS branch (`/tree/<branch>`), pull-request (`/pull/<number>`), and full-40-hex commit (`/commit/<sha>`) URLs. Codexify reuses exactly one matching local checkout when possible, otherwise it clones into `projectCloneDir` / `--project-clone-dir` (default: the access root). Provider-agnostic URLs select the repository's default checkout. Targeted GitHub URLs fetch the exact branch/PR/commit; when an existing source checkout is on another commit, Codexify leaves it untouched and normally binds a detached managed worktree at the requested target. If `createWorktree: false` or mode `never` forbids that worktree, selection succeeds only when the source checkout is already at the exact target. Credential-bearing HTTPS URLs, query strings/fragments, `file://`, plain HTTP, `git://`, and other arbitrary transports are rejected.
-- **Binding scope.** The binding belongs to the **ChatGPT conversation**, keyed from `_meta["openai/session"]` (hashed, never stored raw). Simultaneous chats can hold different projects, and a later turn recovers its own root after MCP reconnects or a server restart. A client with no ChatGPT conversation metadata falls back to a binding that lasts only the current MCP transport session.
-- **Per-selection worktree override.** A `path` request may add `createWorktree: true` to force a managed worktree or `false` to force the source checkout. Omitting it applies `worktrees.mode`. The override affects only that binding and never rewrites configuration. Repeating an immutable binding with a conflicting placement request is rejected.
-- **No switching.** A conversation cannot switch roots once bound — start another chat for another project. Re-selecting the same canonical workspace and placement is idempotent.
-- **Before selection.** Project-scoped tools are unavailable and say why. `list_projects` and `set_project_root` are the two project-independent tools present for this workflow.
-
-### Chat without a project
-
-Pass `withoutProject: true` to `set_project_root`, or choose **Chat without a project** in the setup app, when the task needs files and commands but no repository. This choice is mutually exclusive with `path`.
-
-- A ChatGPT conversation receives a durable private scratch directory outside the configured project access root. Its files and binding survive MCP reconnects and Codexify restarts.
-- A generic MCP client without stable ChatGPT conversation metadata receives a private persistent directory under `~/.codexify/scratch/transports/`. Its in-memory binding is forgotten when the transport ends, but Codexify does not delete the directory or its files; a later transport is not reattached automatically.
-- Structured filesystem, memory, skill, and project-instruction tools resolve against the scratch directory. Shell commands start there but remain unrestricted and can address anything the service account can access; scratch is a logical workspace, not an operating-system sandbox.
-- The scratch choice is immutable, just like a project binding. Start a new chat to choose a project later.
-
-After either choice, call `get_agent_brief` before using workspace-scoped tools. `set_project_root` reports the active scratch path, or both the active managed worktree and source checkout when they differ.
-
-### Resume an existing workspace in a new conversation
-
-`resumePath` is reserved for a continuation prompt produced from an older-schema ChatGPT conversation. It must be the exact absolute active path of a workspace already present in Codexify's saved bindings under the same access root, and it cannot be combined with `path`, `withoutProject`, or `createWorktree`:
+`workDir` / `--work-dir` is the **access root** for ordinary project selection. One service can handle several projects and conversations.
 
 ```json
-{ "resumePath": "/absolute/path/to/the/existing/workspace" }
+{
+  "workDir": "/absolute/path/to/projects",
+  "worktrees": { "mode": "auto" }
+}
 ```
 
-Call it before any ordinary project selection. Codexify canonicalizes the path, locks the destination conversation's binding, and accepts only one of these previously validated targets:
+## Choosing a workspace
 
-- the exact project root from an existing project binding, retaining whether it is a direct checkout or managed worktree and its source/worktree metadata; or
-- the exact persistent scratch root from an existing ChatGPT scratch marker in the same access-root namespace.
+The setup card offers:
 
-This is intentionally not ordinary access-root selection. A recorded managed worktree or scratch root may live outside the access root, but an arbitrary outside path cannot be resumed. Resumption never clones, fetches, pulls, creates a worktree, runs a worktree setup script, resets, or switches branches. Relative, unrecorded, missing, deleted, wrong-scope, malformed, or tampered targets fail without binding anything; the caller must not fall back to `path` or allocate a replacement workspace. Transport-scoped clients cannot resume because they lack stable ChatGPT conversation metadata.
+- Searchable local projects, with a **Worktrees** action for each project.
+- A project path or supported Git repository/PR/branch/commit URL.
+- **Create a worktree for the selected project**.
+- **Chat without a project** for an explicitly requested scratch workspace.
 
-Resumption preserves the filesystem and project-root-keyed memory exactly, including staged, unstaged, and untracked changes. It does not transfer conversation messages, in-memory command sessions, or conversation-keyed diff checkpoints. The original binding remains valid, so the two conversations must not edit the shared workspace concurrently. Repeating the same resume in the destination conversation is idempotent; trying to resume a different workspace into an already-bound conversation is rejected.
+`list_projects` searches candidates without selecting one or reading their source files. If several match, ask the user which one to use. A greeting or vague request leaves selection open; `chat_await` can wait for a choice without selecting scratch.
 
-## The project catalogue
+Tool examples:
 
-`list_projects` searches a read-only catalogue assembled from two sources:
+```json
+{ "path": "my-app", "createWorktree": true }
+```
 
-1. **Native Codex trust table** — Codex records trust decisions in its user config:
+```json
+{ "withoutProject": true }
+```
 
-   ```toml
-   [projects."/absolute/path/to/project"]
-   trust_level = "trusted"
-   ```
+Pass one of these objects to `set_project_root`, then call `get_agent_brief`. Ordinary paths must canonicalize inside the configured access root. Arbitrary outside paths, traversal, and symlink escapes are rejected.
 
-   Codexify reads those paths as *candidates*. It doesn't treat the table as exhaustive — entries may be stale or lack descriptions.
+## Git URLs
 
-2. **Explicit `projectCatalog.entries`** — operator-authored providers that can add aliases/descriptions or supply projects absent from the native table:
+Provider-independent HTTPS/SSH clone URLs ending in `.git` are supported, including SCP-style SSH forms. GitHub also supports repository roots without `.git`, branch URLs, pull-request URLs, and full-40-hex commit URLs.
 
-   ```json
-   {
-     "multiProject": true,
-     "projectCatalog": {
-       "codexConfig": { "enabled": true, "trustedOnly": true },
-       "entries": [
-         {
-           "path": "codexify",
-           "name": "Codexify",
-           "aliases": ["ChatGPT MCP bridge"],
-           "description": "Rust MCP bridge exposing local programming tools to ChatGPT"
-         }
-       ]
-     }
-   }
-   ```
+A unique matching local checkout is reused when possible; otherwise cloning uses `projectCloneDir`, which must stay inside the access root. An exact requested GitHub target is fetched and verified. Codexify does not reset an unrelated source checkout to satisfy it: a managed worktree can hold the target, or a no-worktree selection must already match it. Multiple matching checkouts are an ambiguity, not permission to pick one.
 
-Every candidate still passes Codexify's own checks: it must exist, resolve to a directory, and canonicalize to the access root itself or a descendant. Missing entries, files, and symlink escapes are skipped; duplicate canonical targets are merged. **Native Codex trust is only catalogue metadata plus the default `trustedOnly` filter — it never grants access outside `--work-dir`, and neither does an explicit entry.**
+Credential-bearing HTTPS URLs, plain HTTP, `file://`, `git://`, and arbitrary transports are rejected. SSH access uses the service account's configured Git/SSH environment.
 
-`list_projects` returns a selector relative to the access root, passable unchanged as `set_project_root.path`. Its optional query matches names, aliases, descriptions, and selectors case-insensitively with exact/prefix/substring ranking. **It never binds automatically** — if several results are plausible, the agent's instructions require it to ask you rather than guess, because a wrong binding can't be changed in that conversation.
+## Existing worktrees and new worktrees from them
 
-The native table is read **live** on every `list_projects` call, so newly trusted projects become discoverable without restarting. Project-local `.codex/config.toml` layers are *not* scanned — they matter only after selection. Catalogue construction never opens a candidate's README, source, `.codex/`, or `AGENTS.md`; contents stay unread until the conversation selects that project.
+**Worktrees** lists registered Git checkouts, branches, paths, and recorded last use. Choosing a checkout reuses its existing files and uncommitted changes. **New from here** instead creates a fresh managed worktree at that checkout's current commit; uncommitted changes remain in the base checkout and are not copied.
 
-Git URL selection is separate from catalogue listing. Before cloning, Codexify checks the conventional destination, catalogue candidates, and immediate children of `projectCloneDir`, comparing normalized remotes at each Git top level. Exactly one match is reused; multiple matches are rejected as ambiguous. Non-GitHub URLs must end in `.git` unless a matching checkout already exists. GitHub branch names may contain `/`; everything after `/tree/` is treated as the branch ref.
+A registered linked-worktree path outside the access root can be used only after its Git registration/backlink is validated against an authorized source project. This is not general permission to select outside directories. See [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation).
 
-## Per-conversation isolation
+## Switching an existing conversation
 
-- **Worktrees.** With the default worktree mode, the first ordinary conversation selecting a Git project uses the source checkout directly; a second ordinary selection gets a detached managed worktree. Explicit `createWorktree` overrides this placement. A `resumePath` continuation deliberately reuses the recorded tree and therefore must not run concurrently with its source conversation. See **[[Worktree Isolation]]**.
-- **Scratch workspaces.** Projectless chats do not create or reuse Git worktrees. Their private scratch roots remain on disk; ChatGPT conversation bindings are durable, while generic transport bindings are in-memory only.
-- **Saved state.** With an explicit `memory.dir`, each selected project gets its own hashed child directory. Conversation bindings stay enabled even when `memory.enabled` is `false`. See **[[Context and Memory]]**.
-- **Diff checkpoints.** Namespaced per conversation/project pair. See **[[Diff Checkpoints]]**.
+Use **Switch to another project** in the setup card. It is an explicit user action scoped to the displayed workspace; a stale card cannot switch a different current selection.
 
-## Managing bindings
+The old binding is retained under `previous-workspaces`. Files, scratch directories, and existing commands are not deleted. Running commands keep their original working directory. Pending or uncertain messages retain their original destination and request ID; they are not redirected to the new workspace.
 
-To clear a stray binding, delete its file under `~/.codexify/conversation-projects/`. There is no tool to re-point an already-bound conversation; `resumePath` only creates a new conversation binding to an exact workspace already authorized by another saved binding. A managed worktree stays referenced while any binding exists; startup cleanup skips referenced or dirty worktrees and only removes older clean, unreferenced entries beyond `keepCount`.
+After the switch, project operations are blocked until the agent calls `get_agent_brief`. The `workspace_changed` notice tells it to reload the new environment, AGENTS.md, skills, and saved state. A pending `chat_await` wakes for the switch. This works with agent chat disabled too.
 
-## Inspecting the catalogue without starting a server
+`set_project_root` itself still does not silently repoint an already-selected workspace; use the explicit switch action first. Repeating the same selection is idempotent.
 
-```bash
-codexify projects list --work-dir /path/to/projects
-codexify projects list --work-dir /path/to/projects --query "codexify"
-codexify projects list --work-dir /path/to/projects --json
+## Scratch workspaces
+
+**Chat without a project** creates a private persistent workspace outside the project access root. It supports files, commands, notes, and instructions without a repository. A stable ChatGPT conversation recovers its binding across reconnects and restarts. Generic transports receive private scratch contents that remain on disk, but their binding is transport-scoped and is not automatically reattached later.
+
+Scratch is not a sandbox: commands still run as the service account. An explicit workspace switch can later select a real project.
+
+## Catalogue providers
+
+Candidates come from Codex's user-level `[projects]` trust table and optional `projectCatalog.entries`. Entries can supply `path`, `name`, `aliases`, and `description`. Native candidates are trusted-only by default. Every candidate still needs a valid authorized path; Codex trust does not grant access outside the root.
+
+The catalogue is read live. Project-local Codex config is not scanned to build it, and rejected paths are omitted from model-facing results. Local diagnostics can show skipped paths:
+
+```sh
+codexify projects list --work-dir /path/to/projects --query app
 codexify projects list --work-dir /path/to/projects --show-skipped
 ```
 
-`--show-skipped` (local-only) also prints paths rejected as missing, untrusted, or outside the access root, plus merged duplicates. See **[[CLI Reference]]**.
+## Continuing instead of switching
+
+A full handoff uses `continue_task` to transfer the existing task to a new physical ChatGPT conversation. It preserves task history and ownership rather than just selecting another checkout. Legacy `resumePath` reuses only an exact previously authorized workspace and does not transfer the full task. See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory).
+
+Bindings and worktrees provide logical organization. Shell commands remain unrestricted; see [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model).
 
 ---
 
-## Security note
-
-Multi-project selection isolates Codexify's structured tools and per-conversation state — **it is not an OS sandbox.** The *entire access-root subtree is intentionally selectable* by a new conversation, and `resumePath` can alias an exact previously authorized managed worktree or scratch path outside it. Treat every reachable workspace as sensitive. See **[[Security Model]]**.
-
----
-
-## See also
-
-- **[[Worktree Isolation]]** · **[[Connecting to ChatGPT]]** (multi-project onboarding) · **[[Configuration]]** (`projectCatalog`, `multiProject`).
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/project_bindings.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/project_bindings.rs) · [src/tools/workspace_ui.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/tools/workspace_ui.rs).

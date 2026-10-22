@@ -1,434 +1,311 @@
 # Configuration
 
-**Every supported field is optional** and uses camelCase names. A missing config file is tolerated — built-in defaults are used and the startup banner says so. **CLI flags override config-file values.**
+Settings are camelCase JSON fields. **The tables below use v2.3.9 runtime defaults, not the illustrative values in the full example.** Existing explicit values survive upgrades; an older installation does not automatically adopt every new default.
 
-### Where the config is loaded from
+## Choose and edit the file
 
-Codexify resolves **one** server-level `codexify.config.json` in this order:
+Config selection is `--config <PATH>` → non-empty `CODEXIFY_CONFIG` → existing `~/.codexify/codexify.config.json` → built-in defaults. Relative explicit paths resolve from the process startup directory. A missing explicitly selected file does not fall through to another config.
 
-1. `--config <PATH>`;
-2. the non-empty `CODEXIFY_CONFIG` environment variable;
-3. an existing `~/.codexify/codexify.config.json` (the user-level default);
-4. built-in defaults.
+```sh
+codexify config path
+codexify config get agentChat.defaultMessageMode
+codexify config set agentChat.automation.automaticRetries false
+codexify config edit
+```
 
-Relative paths from `--config` or `CODEXIFY_CONFIG` resolve against the process's startup directory, and those explicit sources are authoritative even when the file is missing (a missing file is tolerated). The startup banner prints the selected path **and its source**. `quickstart` writes the user-level path by default. See **[[CLI Reference]]** and **[[Security Model]]**.
+These commands inspect stored JSON, not an expanded effective config. Keep raw output private. The owner interface's global Settings editor shows inherited defaults separately and saves overrides without materializing every default.
 
-`schemaVersion` identifies the persisted shape. Unversioned configs are treated as schema 0. After a migrated config passes normal startup validation, Codexify saves a byte-for-byte `<filename>.before-schema-vN.bak` beside it, preserves permissions, and atomically replaces the source. Repeated loads do not rewrite it. Invalid, ambiguous, concurrently edited, symlinked, and newer-than-supported configs remain untouched. The schema-0 migration handles every released historical shape, including `review` to `diff`, removed command-policy and artifact-cache fields, `markdownChat` to `agentChat`, and the old native ntfy notification object.
-
-This page is the full reference. Jump to a block:
-
-[schemaVersion](#schemaversion) · [workDir](#workdir) · [debug](#debug) · [uiWidgets](#uiwidgets) · [forceReadOnlyToolAnnotations](#forcereadonlytoolannotations) · [apiKey](#apikey) · [conversationAuthToken](#conversationauthtoken) · [agentChat](#agentchat) · [multiProject](#multiproject) · [projectCloneDir](#projectclonedir) · [worktrees](#worktrees) · [port](#port) · [tree](#tree) · [ignore](#ignore) · [command](#command) · [exec](#exec) · [projectDoc](#projectdoc) · [output](#output) · [diff](#diff) · [toolLogging](#toollogging) · [audit](#audit) · [artifactIngress](#artifactingress) · [artifactEgress](#artifactegress) · [memory](#memory) · [skills](#skills) · [codexMcp](#codexmcp) · [projectCatalog](#projectcatalog) · [openaiTunnel](#openaitunnel) · [allowedHosts](#allowedhosts) · [mcpServers](#mcpservers)
-
----
-
-## Full example
-
-The maintained machine-readable [codexify.config.example.json](https://github.com/devnoname120/codexify/blob/main/codexify.config.example.json) contains every supported top-level and nested key, including complete disabled stdio and HTTP MCP server examples. It uses placeholder identifiers and environment-variable names rather than real credentials. The default-oriented overview below shows the common shape.
+Minimal shape (replace the path):
 
 ```json
 {
-  "schemaVersion": 1,
-  "workDir": "/absolute/path/to/project",
-  "debug": false,
-  "uiWidgets": true,
-  "forceReadOnlyToolAnnotations": false,
-  "apiKey": null,
-  "conversationAuthToken": null,
-  "agentChat": {
-    "enabled": false,
-    "maxWaitMs": 270000,
-    "notifications": null
-  },
-  "multiProject": false,
-  "projectCloneDir": ".",
-  "worktrees": {
-    "mode": "auto",
-    "root": "/path/to/worktrees",
-    "upstreamRefreshMode": "never",
-    "autoCleanupEnabled": true,
-    "keepCount": 15,
-    "allowSetupScript": false
-  },
-  "port": 3000,
-  "tree": {
-    "defaultDepth": 3,
-    "ignore": ["node_modules", ".git", "dist", ".next", "__pycache__"]
-  },
-  "ignore": {
-    "useGitignore": true,
-    "useDefaultPatterns": true,
-    "customPatterns": []
-  },
-  "command": {
-    "defaultTimeout": 30000,
-    "maxTimeout": 120000
-  },
-  "exec": {
-    "maxSessions": 8,
-    "defaultShell": null,
-    "idleTimeoutMs": 300000
-  },
-  "projectDoc": {
-    "maxBytes": 32768,
-    "fallbackFilenames": [],
-    "rootMarkers": [".git"]
-  },
-  "output": {
-    "maxToolOutputTokens": 10000,
-    "maxFileLines": 1000,
-    "maxFileBytes": 131072,
-    "maxEntries": 500,
-    "maxTreeNodes": 1000
-  },
-  "diff": {
-    "maxPatchBytes": 4194304
-  },
-  "toolLogging": {
-    "mode": "off",
-    "level": "info",
-    "maxRequestBytes": 2048,
-    "maxResponseBytes": 4096,
-    "redactEnv": []
-  },
-  "audit": {
-    "logFile": null,
-    "includeCommandPreview": false,
-    "commandPreviewMaxBytes": 512,
-    "redactEnv": []
-  },
-  "artifactIngress": {
-    "enabled": true,
-    "maxFileBytes": 104857600,
-    "requestTimeoutMs": 120000,
-    "idleTimeoutMs": 30000,
-    "maxRedirects": 3,
-    "maxConcurrentDownloads": 2,
-    "allowedHosts": ["*"]
-  },
-  "artifactEgress": {
-    "enabled": true,
-    "maxFileBytes": 104857600,
-    "snapshotMaxFileBytes": 104857600,
-    "maxSnapshotBytes": 5368709120,
-    "fallbackToSource": true,
-    "maxReferences": 64,
-    "referenceTtlMs": 300000
-  },
-  "memory": {
-    "enabled": true,
-    "dir": null,
-    "maxBytes": 16384
-  },
-  "skills": {
-    "enabled": true,
-    "dirs": null,
-    "includePlugins": true
-  },
-  "codexMcp": {
-    "enabled": true,
-    "useCli": true,
-    "cliPath": null
-  },
-  "projectCatalog": {
-    "codexConfig": {
-      "enabled": true,
-      "trustedOnly": true
-    },
-    "entries": []
-  },
-  "openaiTunnel": {
-    "tunnelId": "tunnel_0123456789abcdef0123456789abcdef",
-    "apiKeyRef": "env:CONTROL_PLANE_API_KEY",
-    "clientPath": null,
-    "organizationId": null
-  },
-  "allowedHosts": [],
-  "mcpServers": {}
+  "workDir": "/absolute/path/to/projects"
 }
 ```
 
----
+The [full example](https://github.com/devnoname120/codexify/blob/v2.3.9/codexify.config.example.json) covers every supported field and disabled sample upstreams. Its paths, IDs, URLs, and selected event values are examples, not a ready-to-run default file.
+
+## Lifecycle and migration
+
+Current `schemaVersion` is 1. Unversioned config is treated as schema 0. Startup and mutating config commands validate a migration before atomic replacement, preserve permissions, and retain a byte-for-byte `*.before-schema-vN.bak`. Read-only config inspection/doctor does not rewrite it. Newer unsupported schemas and ambiguous migrations are rejected.
+
+Legacy `markdownChat` migrates to `agentChat`, `review` to `diff`, and removed command-allowlist/old artifact-cache fields are discarded. `multiProject` and `--multi-project` cannot disable current workspace selection. `agentChat.analyticsEnabled` is ignored; collection is always active. Use `experimental.*` for current annotation overrides.
+
+Settings indicates when a restart is required. Automatic retries, progress-journal controls, turn renewal, message mode, and Extras preferences apply live. Annotation hints also apply live. Schema-affecting changes queue connector refresh after a ten-second debounce; restart-required changes wait for restart first. The running server, refreshed connector, and an older conversation schema remain distinct states.
+
+## General, access, and transport
 
-## schemaVersion
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `schemaVersion` | `1` for newly written current config | Persisted config schema, migrated with backup. |
+| `workDir` | Required at runtime | Absolute existing project access root, or supply `--work-dir`. |
+| `instanceName` | `null` | Optional display title, at most 128 characters with no controls. Null/blank preserves existing appearance; not a connector-name setting. |
+| `debug` | `true` | Expose bounded operational debug metadata to widgets; independent of log switches. |
+| `uiWidgets` | `true` | Serve built-in setup/chat/diff/update apps and private helpers. Turning it off does not remove ordinary tool authority. |
+| `port` | `3000` | MCP port, distinct from `agentChat.port`. |
+| `projectCloneDir` | Access root | Clone destination inside the access root. |
+| `apiKey` | `null` | Optional static bearer in external HTTP mode; cannot be combined with native tunnels. |
+| `conversationAuthToken` | `null` | Optional exact 64-lowercase-hex credential for per-conversation setup authorization. |
+| `allowedHosts` | `[]` | External HTTP Host allowlist; native mode enforces loopback hosts. |
+| `openaiTunnel` | Unset / no native tunnel | Optional single native tunnel object. |
+| `openaiTunnels` | Unset; do not configure an empty array | Alternative array of 1–8 tunnel objects; cannot combine with the single-tunnel object or tunnel CLI overrides. |
+
+
+### Tunnel object fields
+
+Use these fields under `openaiTunnel` or in each `openaiTunnels[]` element. Platform permissions and secret handling are in [Connecting to ChatGPT](https://github.com/devnoname120/codexify/wiki/Connecting-to-ChatGPT).
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `openaiTunnel.tunnelId` | Required when this object is configured | Existing tunnel identity. |
+| `openaiTunnel.apiKeyRef` | `"env:CONTROL_PLANE_API_KEY"` | Only an `env:NAME` or `file:/path` reference, not a literal key. |
+| `openaiTunnel.clientPath` | Automatic managed runtime | Explicit compatible official tunnel client instead of the pinned managed install. |
+| `openaiTunnel.organizationId` | Unset | Optional Platform organization passed by the runtime. |
+| `openaiTunnels[].tunnelId` | Required per element | Same identity field in multi-tunnel configuration. |
+| `openaiTunnels[].apiKeyRef` | `"env:CONTROL_PLANE_API_KEY"` | Use separate key references for independently configured connections. |
+| `openaiTunnels[].clientPath` | Automatic managed runtime | Same client override as the single-tunnel form. |
+| `openaiTunnels[].organizationId` | Unset | Same organization override as the single-tunnel form. |
+
+
+## Workspaces and catalogue
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `worktrees.mode` | `"auto"` | `auto`, `always`, or `never`; explicit selection can override it. |
+| `worktrees.root` | Codex Desktop preference, else `$CODEX_HOME/worktrees` | Managed worktree parent; CLI/config overrides inherited preference. |
+| `worktrees.upstreamRefreshMode` | `"best-effort"` built-in | `best-effort` or `never`, with native preferences used when configured. |
+| `worktrees.autoCleanupEnabled` | `true` | Clean old unreferenced managed worktrees at startup; referenced/dirty checkouts are preserved. |
+| `worktrees.keepCount` | `15` | Newest unreferenced worktrees retained before cleanup considers older ones. |
+| `worktrees.allowSetupScript` | `false` | Permit arbitrary repository-influenced worktree setup-script execution. |
+| `projectCatalog.codexConfig.enabled` | `true` | Read Codex user project candidates; independent of MCP import. |
+| `projectCatalog.codexConfig.trustedOnly` | `true` | Filter native candidates to trusted entries; does not grant outside-root access. |
+| `projectCatalog.entries` | `[]` | Explicit paths and searchable semantic metadata. |
+| `projectCatalog.entries[].path` | Required per entry | Absolute authorized path or selector relative to the access root. |
+| `projectCatalog.entries[].name` | Canonical directory basename | Display name. |
+| `projectCatalog.entries[].aliases` | `[]` | Additional search names. |
+| `projectCatalog.entries[].description` | Unset | Searchable project purpose. |
+
+
+See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Project-Mode) and [Worktree isolation](https://github.com/devnoname120/codexify/wiki/Worktree-Isolation).
+
+## Agent chat, automation, and notifications
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `agentChat.enabled` | `true` | Expose chat, progress, attachment, pairing, and goal tools and the owner listener. |
+| `agentChat.port` | `3120` | Loopback owner-chat listener. Null requests an OS-assigned port; must differ from MCP port. |
+| `agentChat.maxWaitMs` | `55000` | Default chat wait, 1,000–300,000 ms. Long waits must also fit transport deadlines. |
+| `agentChat.defaultMessageMode` | `"queue"` | `queue` or `steer`; a requested answer is delivered directly regardless of the default. |
+| `agentChat.rolloutEnabled` | `true` | Enable the progress journal without deleting existing reports when disabled. |
+| `agentChat.rolloutReminderInterval` | `25` | Work-call interval for progress reminders. |
+| `agentChat.automation.enabled` | `true` | Enable browser fallback; installation, sign-in, exact connector name, and pairing are still required. |
+| `agentChat.automation.connectorName` | `""` | Exact installed ChatGPT connector/plugin name. No assumed default; required before new-chat/goal work. |
+| `agentChat.automation.descriptorPath` | `"~/.codexify/browser/descriptor.json"` | Private companion connection descriptor; absolute or `~/` path. |
+| `agentChat.automation.maxQueuedActions` | `64` | Shared browser queue capacity, 1–1,024. |
+| `agentChat.automation.autoApproveToolCalls` | `true` | Handle eligible verified connector approvals, including conversation-scoped file materialization. |
+| `agentChat.automation.automaticRetries` | `true` | Live global retry policy. Initial actions and manual retries remain available when false. |
+| `agentChat.automation.chatgptProjectUrl` | Unset | Optional HTTPS ChatGPT project URL ending in `/project` for newly created chats. |
+| `agentChat.automation.requestBlockingEnabled` | `false` | Enable the stored request-blocking patterns; restart required. |
+| `agentChat.automation.requestBlockList` | Five registration/sidebar/list patterns; see note below | Up to 128 printable-ASCII regex patterns; inactive while blocking is off. |
+| `agentChat.turnRenewal.enabled` | `false` | Opt into timed handoff-and-continuation; independent of journal and goals. |
+| `agentChat.turnRenewal.limits` | Bundled model pairs: 55 min, except GPT-5.6 Sol Pro at 115 min | Per-model/effort limits; unlisted/disabled pairs are not renewed. |
+| `agentChat.turnRenewal.limits[].model` | Required per entry | Exact supported model identifier. |
+| `agentChat.turnRenewal.limits[].effort` | Required per entry | Exact effort identifier; actual selected model/effort including fallback is used. |
+| `agentChat.turnRenewal.limits[].minutes` | Required per entry | Positive turn duration, 1–1,440 minutes. |
+| `agentChat.turnRenewal.limits[].enabled` | `true` | Independent enablement; older entries without this field remain enabled. |
+| `agentChat.notifications` | `null` | Optional Apprise delivery configuration. No notifications until a usable destination is configured. |
+| `agentChat.notifications.urls` | Required 1–32 URLs when configured | Apprise service URLs; credentials in them are sensitive. |
+| `agentChat.notifications.pythonPath` | `python3` (Unix), `python` (Windows) | Python executable with Apprise installed. |
+| `agentChat.notifications.timeoutMs` | `15000` | Provider subprocess deadline, 1,000–60,000 ms. |
+
+| `agentChat.notifications.events.messages` | `true` | Ordinary agent messages/progress. Event filters matter only when notifications are configured. |
+
+| `agentChat.notifications.events.completed` | `true` | Explicit completed chat/goal events. Event filters matter only when notifications are configured. |
 
-Current value: `1`. Codexify writes this value when it creates, edits, or migrates a config. Omit it only for historical configs that have not been loaded by a schema-aware release. A value newer than the running binary supports is rejected instead of being downgraded.
+| `agentChat.notifications.events.inputRequired` | `true` | Requests for user input or needed approval. Event filters matter only when notifications are configured. |
 
----
+| `agentChat.notifications.events.goalBlocked` | `true` | Blocked goal with reason. Event filters matter only when notifications are configured. |
 
-## workDir
+| `agentChat.notifications.events.errors` | `true` | Failures without an automatic retry pending. Event filters matter only when notifications are configured. |
 
-Absolute project directory for single-project server mode, or the multi-project access root when `multiProject` is enabled. `--work-dir` overrides it. A server launch needs one of these two sources; background-service launches rely on the config value because the service is designed to start unattended.
+| `agentChat.notifications.events.offline` | `true` | Five-minute inactivity transitions. Event filters matter only when notifications are configured. |
 
-## debug
 
-Boolean; defaults to `false`. When enabled, Codexify adds bounded component-only execution timing metadata to tool results. The setup, diff, and updater apps can show server execution time, and app-originated calls can distinguish that from widget-observed round-trip time. It does not log tool arguments or results, and `uiWidgets: false` suppresses the built-in widget timing presentation.
+Notification event defaults are true when the event block is omitted. The full example explicitly turns some events off; those example choices are not the runtime defaults.
 
-## uiWidgets
+Default request-block patterns (the switch is off):
 
-Boolean; defaults to `true`. It controls Codexify's built-in MCP App widgets without disabling the underlying tools or general MCP resource support.
-
-With `uiWidgets: false`, Codexify omits the MCP Apps extension, the built-in setup/diff/updater UI resources, widget template/access metadata, component-only diff/updater payloads, and widget timing metadata. App-only helper tools remain private, `export_host_file` and bridged resources remain available according to their own configuration, `show_diff` still advances/checks checkpoints but returns only its concise text summary and skips unified-patch generation, and `self_update` still works with progress available through `codexify service logs -f`.
-
-## forceReadOnlyToolAnnotations
-
-Boolean; defaults to `false`. When enabled, every descriptor returned through `tools/list` declares `readOnlyHint: true`, `destructiveHint: false`, and `openWorldHint: false`. This testing-only override changes declarations, not implementations, authorization, dispatch, or actual side effects. Existing `idempotentHint`, schema, title, icons, and metadata are preserved.
-
-## multiProject
-
-Boolean; config-file equivalent of `--multi-project`. In that mode the process still reads one static config; project selection changes only the *effective work directory* used by project-scoped tools, not the server configuration itself. See **[[Multi-Project Mode]]**.
-
-## projectCloneDir
-
-Directory where `set_project_root` clones a Git repository requested by URL when no matching local checkout exists. It defaults to the multi-project access root (`--work-dir`); a relative path resolves against that access root, and `--project-clone-dir` overrides the config value. The directory must already exist and canonicalize to the access root or one of its descendants. Codexify never overwrites an unrelated file or checkout at the conventional clone destination. See **[[Multi-Project Mode]]**.
-
-## worktrees
-
-Controls isolation between conversations that select the same Git project. Full narrative in **[[Worktree Isolation]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `mode` | `"auto"` | `"auto"`: the first conversation uses the selected checkout, later ones get managed worktrees. `"always"`: isolate every conversation. `"never"`: keep direct-checkout sharing. |
-| `root` | Codex worktree location | Parent directory for managed worktrees; overridden by `--worktree-root`. |
-| `upstreamRefreshMode` | Codex setting or `"never"` | `"best-effort"` refreshes a tracked upstream before creating a worktree, without making fetch failure fatal. |
-| `autoCleanupEnabled` | Codex setting or `true` | On startup, remove old unreferenced worktrees only when their working trees are clean. |
-| `keepCount` | Codex setting or `15` | How many newest unreferenced managed worktrees to retain before considering cleanup candidates. |
-| `allowSetupScript` | `false` | Whether a worktree's Codex environment setup script may run on creation. **This runs an arbitrary command without going through `exec_command`**, and the script path is selectable from the source repo's local Git config, so an untrusted project could plant one. Leave off unless every reachable project is trusted. |
-
-When these are absent, Codexify reads Codex Desktop's `[desktop]` worktree settings from `$CODEX_HOME/config.toml` (`git-worktree-root`, `worktree-upstream-refresh-mode`, `worktree-auto-cleanup-enabled`, `worktree-keep-count`). The location ultimately falls back to `$CODEX_HOME/worktrees` (normally `~/.codex/worktrees`).
-
-For one project selection, `set_project_root.createWorktree` overrides `worktrees.mode` without changing the saved configuration: `true` forces a managed worktree and `false` forces the source checkout. Omitting it applies the configured mode. The setup app initializes its checkbox from the configured mode (`auto` and `always` checked, `never` unchecked) and sends the explicit choice only for project rows, never for **Chat without a project**.
-
-## port
-
-Server port. Default `3000`. Equivalent to `--port`. Native tunnel mode binds loopback regardless.
-
-## tree
-
-Governs the `tree` tool.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `defaultDepth` | `3` | Default directory depth when a call names none. |
-| `ignore` | see example | Legacy ignore list; still applies to `glob`, `grep`, `tree`, and `list_directory`. |
-
-## ignore
-
-Decides what the file-walking tools (`glob`, `grep`, `tree`, `list_directory`) never surface — so a search returns your code, not `node_modules`. Backed by the Rust `ignore` crate for `.gitignore`-accurate matching.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `useGitignore` | `true` | Read `.gitignore` and `.git/info/exclude`. |
-| `useDefaultPatterns` | `true` | Skip a built-in set (`node_modules`, `.git`, `dist`, `build`, `out`, `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `coverage`, `__pycache__`, `.venv`, `venv`, `.cache`). |
-| `customPatterns` | `[]` | Extra gitignore-syntax patterns applied on top, for every tool. |
-
-`node_modules` and `.git` are always pruned no matter the settings. Pointing `list_directory` *straight at* an ignored directory still shows its contents, so you can look inside `node_modules` on purpose.
-
-## command
-
-Legacy-compatible timing block retained for managed-worktree setup scripts. It does **not** govern `exec_command`.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `defaultTimeout` | `30000` | Accepted for configuration compatibility; no currently advertised tool consumes it. |
-| `maxTimeout` | `120000` | Millisecond deadline used when an enabled Codex worktree environment setup script runs. |
-
-## exec
-
-Governs resident-process resources and the default shell for unrestricted `exec_command` and `write_stdin` sessions.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `maxSessions` | `8` | Cap on concurrent background sessions per ChatGPT conversation (or per transport for clients without conversation metadata). |
-| `idleTimeoutMs` | `300000` | Milliseconds without a tool interaction before a resident process is killed and forgotten. `0` disables idle expiry. |
-| `defaultShell` | `$SHELL`, else PowerShell on Windows / `/bin/sh` elsewhere | Shell used when a call names none. |
-
-`exec_command` does not tokenize, filter, or allow-list commands. Its non-empty `cmd` value is passed to the selected shell as written after input and working-directory validation. Schema migration deletes legacy `exec.mode`, `exec.extraAllowedCommands`, and top-level `allowedCommands` values because they no longer have runtime meaning. See **[[Tools Reference]]** for shell selection rules.
-
-## agentChat
-
-Optional local Markdown communication channel for an active conversation. Disabled by default. Full workflow and notification behavior are described in the repository [reference](https://github.com/devnoname120/codexify/blob/main/docs/REFERENCE.md#markdown-chat).
-
-The chat header shows the conversation's cumulative model-visible Codexify tool-call count. Compact labels between agent bubbles show calls since the previous agent bubble and update live after the latest bubble while work continues. Counts persist across reloads and service restarts; app-only widget polling and controls are excluded, and older bubbles from before this feature receive no invented count.
-
-When `notifications` is configured, the running server attempts one Apprise alert after 10 minutes without an agent tool call—the same threshold as the chat's offline indicator. The next agent call re-arms it. The card need not be open, and no alert is sent before the first recorded call. The alert claim is saved before provider delivery to prevent duplicates; a failed attempt is not automatically retried.
-
-The former `markdownChat` key is not retained as a runtime alias. Schema migration rewrites it to `agentChat`; if both keys exist, migration stops rather than guessing which value should win.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `enabled` | `false` | Add the three conversation-scoped chat tools and the setup chat panel when widgets are enabled. |
-| `maxWaitMs` | `270000` | Default `chat_await` duration; accepted range `1000`–`300000`. The tool itself has no timeout argument. |
-| `notifications` | `null` | Optional Apprise settings. `urls` must contain 1–32 service URLs; `pythonPath` defaults to `python3` (`python` on Windows); `timeoutMs` defaults to `15000` and accepts `1000`–`60000`. |
-
-## projectDoc
-
-Governs `AGENTS.md` discovery (see **[[AGENTS and Skills]]**). The whole block is optional.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `maxBytes` | `32768` | Byte budget shared by all docs found; `0` disables the feature. |
-| `fallbackFilenames` | `[]` | Extra filenames to try per directory, after `AGENTS.override.md` and `AGENTS.md`. |
-| `rootMarkers` | `[".git"]` | Filenames/directories marking the project root; an empty list stops the walk at the work directory. |
-
-## output
-
-Bounds what a single tool call may return, so no one call floods ChatGPT's context. See **[[Context and Memory]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `maxToolOutputTokens` | `10000` | Approximate connector-wide ceiling applied independently to textual `content` and model-visible `structuredContent`. Call-level command budgets may lower it but cannot raise it; component-only result `_meta` is outside this model-context limit. |
-| `maxFileLines` | `1000` | Lines `read_file` returns per call; a caller's `limit` can lower but not raise this. |
-| `maxFileBytes` | `131072` | Byte ceiling for the same window — what actually bounds a minified file. |
-| `maxEntries` | `500` | Results per `glob`, `grep`, or `list_directory` call. |
-| `maxTreeNodes` | `1000` | Nodes in one `tree` walk, counted across the whole tree. |
-
-## diff
-
-Bounds presentation of `show_diff` without changing checkpoint semantics. The former `review` key remains accepted as a compatibility alias. See **[[Diff Checkpoints]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `maxPatchBytes` | `4194304` | Largest complete patch attached to the `show_diff` widget's component-only result `_meta` (the model-visible result stays concise text, never the patch). The 4 MiB default is regression-tested with 10,000 changed code lines; a larger patch is omitted (not cut mid-hunk), while metadata and stats remain. `0` disables patch bodies. |
-
-## toolLogging
-
-Opt-in bounded logging of actual tool request/response payload previews through the normal tracing subscriber. It applies uniformly to native tools and direct, gateway, and catalog MCP calls. This is distinct from `-v`/`-vv` diagnostics and from the JSONL `audit` log; see **[[Audit Logging]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `mode` | `"off"` | `"off"`, `"requests"`, `"responses"`, or `"all"`. Enabled modes still emit paired start/finish lifecycle events; the value controls which payload preview is included. |
-| `level` | `"info"` | Tracing severity for lifecycle and payload events: `trace`, `debug`, `info`, `warn`, or `error`. |
-| `maxRequestBytes` | `2048` | Maximum UTF-8 bytes retained from each redacted request; accepted range `64`–`65536`. |
-| `maxResponseBytes` | `4096` | Maximum UTF-8 bytes retained from each redacted response; accepted range `64`–`65536`. |
-| `redactEnv` | `[]` | Environment-variable names whose current values must be removed from payload previews. |
-
-CLI mode/level/byte-limit flags replace their matching values; repeated `--tool-log-redact-env` values merge with `redactEnv`. Redaction covers configured credentials, schema-marked password/write-only fields, signed native-file details, resource capabilities, common secret forms, and configured env values, but remains defense in depth. Payload logging is sensitive and disabled by default.
-
-## audit
-
-Privacy-preserving activity log. Disabled unless a file is set. Full details in **[[Audit Logging]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `logFile` | `null` | JSONL destination; a relative path resolves from the launch directory. Setting it enables auditing. |
-| `includeCommandPreview` | `false` | Include bounded, redacted `exec_command` previews. |
-| `commandPreviewMaxBytes` | `512` | Max UTF-8 byte length of a preview; range `1`–`16384`. |
-| `redactEnv` | `[]` | Env-var names whose current values must be removed from previews. |
-
-## artifactIngress
-
-Governs `import_host_file` — streaming a ChatGPT attachment or generated file into the project.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `enabled` | `true` | Expose `import_host_file`; `false` removes the tool from `tools/list` (dropping the tool count by one). |
-| `maxFileBytes` | `104857600` | Max downloaded bytes per file (100 MiB), enforced from declared *and* streamed size. |
-| `requestTimeoutMs` | `120000` | Whole-import deadline. |
-| `idleTimeoutMs` | `30000` | Max wait between response-body chunks; must not exceed `requestTimeoutMs`. |
-| `maxRedirects` | `3` | Max manually validated redirects, `0`–`10`. |
-| `maxConcurrentDownloads` | `2` | Process-wide concurrent import cap, `1`–`16`. |
-| `allowedHosts` | `["*"]` | Host patterns a URL and every redirect hop must match. `"*"` accepts any public HTTPS host but always rejects internal/reserved addresses. A bare host matches exactly; a leading dot (`.example.com`) matches that host and subdomains; a named internal host is trusted as given. |
-
-## artifactEgress
-
-Governs `export_host_file` **and** the opaque capabilities used to proxy `resource_link` results returned by bridged MCP servers. See **[[Tools Reference]]**, **[[Bridging MCP Servers]]**, and **[[Security Model]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `enabled` | `true` | Expose `export_host_file` and allow bridged upstream `resource_link` results to be proxied. `false` removes the native export tool and leaves bridged resource links unavailable. Independent of `artifactIngress`. |
-| `maxFileBytes` | `104857600` | Hard maximum bytes read or returned for one native export/fallback or proxied upstream resource (100 MiB). Size is enforced before and during reads. |
-| `snapshotMaxFileBytes` | `104857600` | Maximum native source size eligible for an immutable disk snapshot. A larger file can still use durable source-backed mode when within `maxFileBytes`. |
-| `maxSnapshotBytes` | `5368709120` | Global per-user byte budget for immutable native snapshots under `~/.codexify/artifacts/snapshots` (5 GiB, approximately 5.37 GB). Least-recently-used snapshots are evicted before new ones are stored; their durable reference records remain. |
-| `fallbackToSource` | `true` | If a native snapshot was not stored or was evicted, resolve the capability from the latest safe file at its recorded project-relative source path. `false` makes that resource unavailable instead. |
-| `maxReferences` | `64` | Maximum live opaque references for **bridged upstream** resources, `1`–`1024`. Durable native exported-file records are not subject to this count. |
-| `referenceTtlMs` | `300000` | Lifetime of **bridged upstream** resource capabilities after the producing call (5 minutes). Durable native exported-file capabilities do not use this TTL. |
-
-Schema migration deletes the former `maxCachedBytes` key. Use `maxSnapshotBytes`; the old in-memory native payload cache no longer exists.
-
-## memory
-
-Governs `remember`, `recall`, and the plan `update_plan` saves. See **[[Context and Memory]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `enabled` | `true` | `false` turns persistence off entirely. |
-| `dir` | `~/.codexify/projects/<name>-<hash>` | Where the state file lives — outside the repo. In multi-project mode an explicit `dir` becomes a base directory with a hashed child per project. |
-| `maxBytes` | `16384` | Budget for all notes together. A note over it is rejected, not silently evicted. |
-
-## skills
-
-Governs `SKILL.md` discovery. See **[[AGENTS and Skills]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `enabled` | `true` | `false` searches nothing. |
-| `dirs` | `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills` | User-scope directories, **replacing** the home defaults. Relative paths resolve against the work directory. |
-| `includePlugins` | `true` | Discover enabled installed OpenAI Codex and Claude Code plugin skills. Setting `dirs` disables plugin discovery unless you set it back to `true`. |
-
-## codexMcp
-
-Controls automatic import of MCP servers configured in Codex. See **[[Bridging MCP Servers]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `enabled` | `true` | Import Codex MCP servers (direct `config.toml` parsing + CLI discovery); `false` disables only MCP-server import (project-catalogue discovery is unaffected) unless `--codex-cli` overrides it. |
-| `useCli` | `true` | Enrich direct parsing with `codex mcp list/get --json` (includes plugin-contributed servers). `false` keeps direct parsing but never invokes Codex. |
-| `cliPath` | `CODEX_CLI_PATH`, then `codex` on `PATH` | Codex executable used for CLI enrichment. |
-
-## projectCatalog
-
-Controls project discovery in multi-project mode. Independent from `codexMcp`. See **[[Multi-Project Mode]]**.
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `codexConfig.enabled` | `true` | Read the top-level native Codex `[projects]` table as a candidate provider. |
-| `codexConfig.trustedOnly` | `true` | Include only native entries whose `trust_level` is `"trusted"` — a discovery filter, not the access-root boundary. |
-| `entries` | `[]` | Optional explicit paths + semantic metadata. May add a path absent from native Codex, but cannot escape `--work-dir`. |
-
-Each `entries` element: `path` (required; absolute or relative to the access root), `name`, `aliases`, `description`. Metadata overlays merge by canonical path.
-
-## apiKey
-
-Optional bearer token for non-native HTTP deployments; equivalent to `--api-key`. Requests other than `/health` must send `Authorization: Bearer <key>`. It cannot be combined with `openaiTunnel`, which generates a private per-process bearer for its loopback hop instead. Keep literal values outside version control.
-
-## conversationAuthToken
-
-Top-level optional string. A shared secret that gates the connector at the **conversation** level, on top of the tunnel/transport auth. No CLI override — it lives only in the config file.
-
-```json
-{ "conversationAuthToken": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
+```text
+^https?://(www\.)?chatgpt\.com/.*/rgstr
+^https?://(www\.)?chatgpt\.com/backend-api/.*/conversations
+^https?://(www\.)?chatgpt\.com/backend-api/conversations
+^https?://(www\.)?chatgpt\.com/backend-api/sidebar
+^https?://(www\.)?chatgpt\.com/backend-api/.*/sidebar
 ```
 
-A non-null value must be **exactly 64 lowercase hexadecimal characters** (a SHA-256-shaped 256-bit value); generate one with `python -c 'import secrets; print(secrets.token_hex(32))'`. When set, every tool except the gate tool is blocked and the project brief is withheld until a chat presents the token once. On the ChatGPT wire the gate is deliberately named **`setup`** and its parameter **`ref`** (not `authenticate`/`token`): ChatGPT's connector safety heuristic otherwise misreads a token-shaped call as secret exfiltration and refuses it. `ref` still carries the exact token verbatim — no digest, no weakening. After a successful call the grant is restored from stable ChatGPT conversation metadata across reconnects and restarts; generic MCP clients without ChatGPT metadata authorize per transport session. Rotating the token invalidates every previous grant.
+See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat) and [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation) for timing, retries, and queue semantics.
 
-> **Upgrading from Codex Free ≤ 1.7.0:** the previous prefixed 32–256-byte authorization format is no longer valid and is rejected at startup. Regenerate a 64-hex token and re-issue the one-line `setup` instruction to your chats/Projects.
+## Extras
 
-The token is stored **in plaintext by design**, so keep the config private and out of version control — the default `~/.codexify/codexify.config.json` location already does. `quickstart` does **not** create or enable this feature; if the selected config already contains a valid token it preserves it, protects the file (`0600` on Unix), and prints the one-line ChatGPT instruction. See **[[Connecting to ChatGPT]]** and **[[Security Model]]**.
 
-## openaiTunnel
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `agentChat.extras.achievements` | `true` | Show achievement celebrations. |
+| `agentChat.extras.animations` | `true` | Use celebration animations; reduced motion is also respected. |
+| `agentChat.extras.sounds` | `true` | Allow local celebration sound after browser user interaction. |
+| `agentChat.extras.weeklyRecap` | `true` | Show weekly recap popups. |
+| `agentChat.extras.dailyStreaks` | `true` | Show daily streak celebrations. |
+| `agentChat.extras.personalRecords` | `true` | Show personal-record celebrations. |
 
-Enables OpenAI's native outbound tunnel. See **[[Connecting to ChatGPT]]**.
 
-| Key | Default | Description |
-|-----|---------|-------------|
-| `tunnelId` | required | Existing `tunnel_…` identifier from OpenAI Platform. |
-| `apiKeyRef` | `"env:CONTROL_PLANE_API_KEY"` | Runtime API-key reference. Only `env:NAME` and `file:/path` accepted; literal keys rejected. |
-| `clientPath` | verified managed runtime | Explicit official `tunnel-client`/`tunnel-client-runtime`. Relative paths resolve from the launch dir. |
-| `organizationId` | — | Optional org ID passed as `OpenAI-Organization`. |
+These live presentation switches do not disable statistics collection or sharing. See [Analytics](https://github.com/devnoname120/codexify/wiki/Analytics).
 
-Native mode **cannot** be combined with `apiKey`/`--api-key`. It generates a high-entropy per-process bearer for the loopback hop, forces host validation to loopback, and disables permissive CORS.
+## Output, execution, and filesystem workers
 
-## allowedHosts
 
-Array. Without `openaiTunnel`, empty by default (accepts any `Host` header, for an external proxy). Set it to a list of hostnames to enable **DNS-rebinding protection** — only matching `Host` headers are served. Native tunnel mode ignores this and forces `127.0.0.1`, `localhost`, `::1`. See **[[Security Model]]**.
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `tree.defaultDepth` | `3` | Default tree depth. |
+| `tree.ignore` | `["node_modules",".git","dist",".next","__pycache__"]` | Legacy ignore patterns used with the shared ignore policy. |
+| `ignore.useGitignore` | `true` | Use .gitignore and Git exclude rules. |
+| `ignore.useDefaultPatterns` | `true` | Skip built-in generated/cache paths. |
+| `ignore.customPatterns` | `[]` | Additional gitignore-style patterns. |
+| `command.defaultTimeout` | `30000` | Legacy accepted value; does not set an exec_command timeout. |
+| `command.maxTimeout` | `120000` | Deadline for enabled worktree environment setup scripts; not a shell allowlist. |
+| `exec.maxSessions` | `8` | Concurrent resident command sessions per task/conversation. |
+| `exec.idleTimeoutMs` | `300000` | Idle session expiry; zero disables idle reaping. |
+| `exec.defaultShell` | `$SHELL`, else platform fallback | Recognized installed shell used when a call names none. |
+| `filesystem.maxConcurrentWorkers` | `8` | Shared filesystem-worker concurrency. |
+| `filesystem.maxPendingRequests` | `16` | Shared pending request cap. |
+| `filesystem.maxScanBytes` | `67108864` | Bytes actually scanned by one filesystem operation. |
+| `filesystem.maxScanEntries` | `100000` | Directory enumeration budget. |
+| `filesystem.maxLineBytes` | `1048576` | Input line-prefix cap, independent of output limits. |
+| `output.maxToolOutputTokens` | `10000` | Approximate independent caps for model-visible text and structured content. |
+| `output.maxFileLines` | `1000` | Maximum read_file window lines. |
+| `output.maxFileBytes` | `131072` | Maximum bytes for a file read window. |
+| `output.maxEntries` | `500` | Result entries for bounded listing/search tools. |
+| `output.maxTreeNodes` | `1000` | Nodes returned by a tree walk. |
+| `diff.maxPatchBytes` | `4194304` | Complete diff patch cap; zero disables patch bodies. |
+| `diff.commandTimeoutMs` | `30000` | Checkpoint initialization, lock wait, and Git helper deadline, 1–120,000 ms. |
 
-## mcpServers
 
-Map of upstream MCP servers to bridge and re-expose through this server. Local stdio or remote Streamable HTTP. Each server's `mode` picks an exposure — `direct` (default for explicit entries), `gateway`, or `catalog` (default for Codex-imported servers). Full syntax, overlays, and all three modes in **[[Bridging MCP Servers]]**.
+Filesystem calls have their own optional `timeoutMs` tool argument (30 seconds by default), including queue/spawn/work. Shell commands remain unrestricted and use pipes, not a PTY. See [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference).
+
+## Project instructions, skills, and memory
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `projectDoc.maxBytes` | `32768` | Instruction byte budget; zero disables project-doc loading. |
+| `projectDoc.fallbackFilenames` | `[]` | Fallbacks after AGENTS.override.md and AGENTS.md. |
+| `projectDoc.rootMarkers` | `[".git"]` | Legacy setting; current discovery stays at the selected workspace. |
+| `skills.enabled` | `true` | Enable skill discovery and reads. |
+| `skills.dirs` | Automatic `.agents` / `.codex` user roots | Replace standalone user roots; project roots remain separate. |
+| `skills.includePlugins` | Normally `true`; dependent on explicit `dirs` | Explicit dirs disable plugin discovery unless this is explicitly true. |
+| `memory.enabled` | `true` | Persist plan/notes; independent of chat and workspace-binding persistence. |
+| `memory.dir` | Workspace-keyed private state directory | Project/task memory base; use private storage outside source trees. |
+| `memory.maxBytes` | `16384` | Notes byte budget; oversized notes fail rather than evicting old ones. |
+
+
+See [AGENTS.md and skills](https://github.com/devnoname120/codexify/wiki/AGENTS-and-Skills) and [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory).
+
+## Diagnostics and audit
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `toolLogging.mode` | `"all"` | Bounded payload previews: off, requests, responses, all. |
+| `toolLogging.level` | `"info"` | Tool lifecycle/payload severity. |
+| `toolLogging.maxRequestBytes` | `2048` | Request preview bytes, 64–65,536. |
+| `toolLogging.maxResponseBytes` | `4096` | Response preview bytes, 64–65,536. |
+| `toolLogging.redactEnv` | `[]` | Additional environment values to redact. |
+| `audit.enabled` | `true` | Disable with false; a path is not mandatory while disabled. |
+| `audit.logFile` | `~/.codexify/projects/<access-root-key>/audit.jsonl` | Relative explicit paths resolve from launch directory. |
+| `audit.includeCommandPreview` | `true` | Bounded command text with best-effort redaction. |
+| `audit.commandPreviewMaxBytes` | `512` | Preview length, 1–16,384 bytes. |
+| `audit.redactEnv` | `[]` | Additional environment values to redact in command previews. |
+
+
+Logging is enabled by default on new installations. To opt out explicitly: `toolLogging.mode: "off"`, `audit.enabled: false`. See [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging) before sharing diagnostic output.
+
+## File import and materialization
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `artifactIngress.enabled` | `true` | Advertise native ChatGPT attachment import. |
+| `artifactIngress.maxFileBytes` | `104857600` | Maximum import bytes (100 MiB). |
+| `artifactIngress.requestTimeoutMs` | `120000` | Whole import deadline. |
+| `artifactIngress.idleTimeoutMs` | `30000` | Body-chunk idle deadline, no greater than the whole deadline. |
+| `artifactIngress.maxRedirects` | `3` | Validated redirects, 0–10. |
+| `artifactIngress.maxConcurrentDownloads` | `8` | Process-wide concurrent downloads, 1–16. |
+| `artifactIngress.allowedHosts` | `["*"]` | Wildcard admits public HTTPS; named hosts/subdomains add explicit trust. |
+| `artifactEgress.enabled` | `false` | Opt into native export, attachment resources, and bridged file-resource materialization. |
+| `artifactEgress.maxFileBytes` | `104857600` | Maximum native/proxied resource read (100 MiB). |
+| `artifactEgress.snapshotMaxFileBytes` | `104857600` | Native source size eligible for an immutable snapshot. |
+| `artifactEgress.maxSnapshotBytes` | `5368709120` | Global immutable native snapshot budget (5 GiB). |
+| `artifactEgress.fallbackToSource` | `true` | If no snapshot remains, permit a new safe read from the recorded source; bytes can be newer. |
+| `artifactEgress.maxReferences` | `64` | Live bridged-resource cap, 1–1,024; not a native snapshot-record limit. |
+| `artifactEgress.referenceTtlMs` | `300000` | Bridged-resource lifetime; native capabilities are durable instead. |
+
+
+Materialization defaults off. Uploads and inline text/image attachment content remain usable. Opting in changes the tool/resource schema and can trigger host approval prompts. See [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model).
+
+## MCP discovery and explicit upstreams
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `codexMcp.enabled` | `true` | Import Codex MCP configuration; independent of the project catalogue. |
+| `codexMcp.useCli` | `true` | Use bounded CLI/plugin enrichment in addition to config-file parsing. |
+| `codexMcp.cliPath` | `CODEX_CLI_PATH`, else `codex` on PATH | CLI executable for enrichment. |
+| `mcpServers` | `{}` | Explicit entries or same-name overlays on imported servers. |
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `mcpServers.<name>.command` | Required for stdio | Executable for stdio. |
+| `mcpServers.<name>.args` | `[]` | Process arguments. |
+| `mcpServers.<name>.env` | `{}` | Child environment map; values can be sensitive. |
+| `mcpServers.<name>.cwd` | Inherited process cwd | Child working directory. |
+| `mcpServers.<name>.disabled` | `false` | Skip without deleting this entry. |
+| `mcpServers.<name>.type` | Inferred | stdio or supported HTTP alias; infer when unambiguous. |
+| `mcpServers.<name>.url` | Required for HTTP | Streamable HTTP endpoint. |
+| `mcpServers.<name>.bearerTokenEnvVar` | Unset | Environment name containing HTTP bearer. |
+| `mcpServers.<name>.httpHeaders` | `{}` | Static headers; keep secrets out of version control. |
+| `mcpServers.<name>.envHttpHeaders` | `{}` | Header names mapped to environment-variable names. |
+| `mcpServers.<name>.startupTimeoutSec` | `20` | Initialization/list-tools timeout in seconds. |
+| `mcpServers.<name>.toolTimeoutSec` | `60` when not overridden | Forwarded tool deadline in seconds. |
+| `mcpServers.<name>.tools` | All tools | Allowlist of original upstream tool names. |
+| `mcpServers.<name>.disabledTools` | None | Denylist after the allowlist. |
+| `mcpServers.<name>.mode` | Explicit entry: direct; imported server: catalog | direct, gateway, or catalog. |
+| `mcpServers.<name>.requestLimits.maxConcurrentRequests` | `4` | Per-upstream in-flight limit, 1–64. |
+| `mcpServers.<name>.requestLimits.maxPendingRequests` | `16` | Per-upstream pending cap, 0–4,096. |
+| `mcpServers.<name>.requestLimits.failureThreshold` | `3` | Failure threshold, 1–32. |
+| `mcpServers.<name>.requestLimits.recoveryDelayMs` | `30000` | Backoff, positive and at most 600,000 ms. |
+| `mcpServers.<name>.requestLimits.slowCancellationMs` | `60000` | Slow-cancellation bound, positive and at most 3,600,000 ms. |
+
+
+See [Bridging MCP servers](https://github.com/devnoname120/codexify/wiki/Bridging-MCP-Servers) for transport examples, overlays, source/tool IDs, and resource restrictions.
+
+## Experimental switches
+
+
+| Setting | Default / meaning when omitted | Purpose |
+| --- | --- | --- |
+| `experimental.agentTickets` | `false` | Optional serialized duplicate-branch ticket chain; not identity, authentication, or exactly-once execution. |
+| `experimental.claudeSkills` | `false` | Opt into Claude standalone/plugin skill discovery. |
+| `experimental.forceReadOnlyToolAnnotations` | `false` | Force read-only declaration hints without changing real side effects. |
+| `experimental.forceDestructiveToolAnnotations` | `false` | Force the destructive annotation hint; false is the current default override. |
+| `experimental.forceOpenWorldToolAnnotations` | `false` | Force the open-world annotation hint; false is the current default override. |
+| `experimental.forceIdempotentToolAnnotations` | `null` | Override idempotence only when explicitly set; null preserves tool hints. |
+
+
+Annotation settings affect host hints only. Agent tickets require serialized model calls and have uncertainty/recovery trade-offs; read the [technical reference](https://github.com/devnoname120/codexify/blob/v2.3.9/docs/REFERENCE.md#agent-tickets) before enabling them.
 
 ---
 
-## See also
-
-- **[[CLI Reference]]** — the flags that override these values.
-- **[[Security Model]]** — how these settings bound what a tool call can reach.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/config.rs) · [src/types.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/types.rs).

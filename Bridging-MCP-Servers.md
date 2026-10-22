@@ -1,59 +1,39 @@
-# Bridging Other MCP Servers
+# Bridging other MCP servers
 
-Codexify can act as an **MCP aggregator**: it connects to other MCP servers (local stdio or remote Streamable HTTP), discovers their tools at startup, and re-exposes them through its own `/mcp` endpoint — so the ChatGPT-side agent can call them too.
+Codexify aggregates local stdio and remote Streamable HTTP MCP servers. Their tools are available through the same connector with three exposure modes.
 
-Each server is re-exposed through one of three **exposure modes**. Ordinary text, images, structured content, and error flags are forwarded without reinterpretation. Upstream `resource_link` blocks are the deliberate exception: Codexify replaces their upstream URI with a bounded opaque capability so ChatGPT can read the resource through Codexify without learning the upstream routing URI.
+| Mode | Default for | Model-facing surface |
+| --- | --- | --- |
+| `catalog` | Servers automatically imported from Codex config or CLI/plugin discovery | Four shared search/schema/call tools; full definitions are disclosed on demand. |
+| `direct` | Standalone entries declared only in `mcpServers` | Individual `<server>__<tool>` tools. |
+| `gateway` | Explicit opt-in | One dispatcher plus a generated skill containing the function definitions. |
 
-- **`direct`** — every upstream tool is offered individually as `<server>__<tool>` (e.g. `remote_exec__docker_ps`). The default for **explicit** `mcpServers` entries.
-- **`gateway`** — the whole server collapses to one dispatcher tool plus a generated skill. See [Gateway mode](#gateway-mode) below.
-- **`catalog`** — the server's tools are indexed privately and reached through four fixed discovery tools instead of being advertised individually. The default for servers **imported from Codex** (`config.toml` and CLI, including plugins). See [Catalog mode](#catalog-mode) below.
+The upstream has its real delegated authority. Keep enabled servers and tools limited to what you intend to expose.
 
-Set `mode` per server to override its default. So an explicit entry stays `direct` unless you ask otherwise, while a large imported tool set stays out of the advertised surface until searched.
+## Read-only Codex discovery
 
-> ⚠️ **Bridged servers carry delegated authority.** A stdio upstream launches a real process running as your OS user; an HTTP upstream receives model-directed calls plus its configured token. Only bridge servers you trust. See **[[Security Model]]**.
+Codexify reads `$CODEX_HOME/config.toml` (normally `~/.codex/config.toml`) without rewriting it. It imports launch fields, HTTP/auth settings, enablement, timeouts, and tool filters. By default it also uses bounded `codex mcp list/get --json` discovery to include plugin-contributed servers.
 
----
+If CLI enrichment is unavailable, startup normally continues with config-file imports and a warning. `--codex-cli` makes that step mandatory. `codexMcp.useCli: false` disables only CLI discovery; `codexMcp.enabled: false` disables auto-import while retaining explicit entries. These switches do not disable the separate project catalogue.
 
-## Automatic discovery from Codex
+## Explicit entries
 
-Codexify reads `$CODEX_HOME/config.toml` (or `~/.codex/config.toml`) — **read-only, never rewritten** — and imports user-configured MCP servers without requiring a `codex` executable.
-
-For each `[mcp_servers.<name>]` entry it preserves the fields it can:
-
-- `command`, `args`, `env`, `cwd` for local stdio launch;
-- local `env_vars`, resolved from Codexify's process environment;
-- `url` for Streamable HTTP;
-- `bearer_token_env_var`, `http_headers`, `env_http_headers` for HTTP auth and headers;
-- `startup_timeout_sec` (or legacy `startup_timeout_ms`) and `tool_timeout_sec`;
-- `enabled = false` as a disabled upstream;
-- `enabled_tools` as an allow-list and `disabled_tools` as a deny-list applied afterward.
-
-By default it also runs `codex mcp list --json` and, for servers in Codex's effective catalogue but absent from `config.toml`, `codex mcp get <name> --json` — so plugin-provided enablement and tool allow/deny lists are preserved. Each invocation is bounded to 30 s and 4 MiB of stdout, parsed in memory without logging literal env values.
-
-When the CLI is missing/fails/times out, startup continues with the direct `config.toml` result and prints a warning that plugin-provided servers may be missing. Pass `--codex-cli` to make CLI discovery **mandatory** (the same condition then becomes a startup error). Configure via the `codexMcp` block:
-
-```json
-{ "codexMcp": { "enabled": false }, "mcpServers": {} }   // disable all auto-import, keep explicit
-{ "codexMcp": { "enabled": true, "useCli": false } }      // keep direct import, never run the CLI
-```
-
-## Explicit servers
-
-The `mcpServers` map is always supported. A **local (stdio)** entry:
+Local process:
 
 ```json
 {
   "mcpServers": {
-    "idasql": {
-      "command": "idasql-mcp",
+    "local-tools": {
+      "command": "my-mcp-server",
       "args": ["--stdio"],
-      "env": { "IDA_PATH": "C:/Program Files/IDA" }
+      "cwd": "/absolute/path/to/server",
+      "mode": "catalog"
     }
   }
 }
 ```
 
-A **remote (Streamable HTTP)** entry — keep secrets in env vars, not the JSON:
+Remote HTTP:
 
 ```json
 {
@@ -61,98 +41,44 @@ A **remote (Streamable HTTP)** entry — keep secrets in env vars, not the JSON:
     "remote-docs": {
       "url": "https://mcp.example.com/mcp",
       "bearerTokenEnvVar": "REMOTE_MCP_TOKEN",
-      "httpHeaders": { "X-Client": "codexify" },
       "envHttpHeaders": { "X-Tenant": "REMOTE_MCP_TENANT" },
       "startupTimeoutSec": 20,
-      "toolTimeoutSec": 60
+      "toolTimeoutSec": 60,
+      "mode": "catalog"
     }
   }
 }
 ```
 
-`bearerTokenEnvVar` must exist and be non-empty when configured. Env-backed headers override a same-named static header. **Don't** configure both `bearerTokenEnvVar` and an `Authorization` header entry.
+Supply environment values to the actual service process. Do not configure both `bearerTokenEnvVar` and a separate Authorization header. Env-backed headers override matching static headers.
 
-### Overriding an imported server
+An explicit entry matching an imported raw server name is a field-by-field overlay. For example, `{ "mcpServers": { "existing-server": { "mode": "gateway" } } }` can change exposure without duplicating its launch credentials.
 
-An explicit entry with the same name as an imported Codex server is a **field-by-field overlay** — reuse Codex's launch settings while adding bridge-only options without copying command/args/env:
+Supported options include `disabled`, `type`, `tools`, `disabledTools`, timeouts, and bounded `requestLimits`. Filters are applied before direct advertising or private indexing. Unsupported SSE/WebSocket upstream transports and interactive OAuth login are not implemented; supply supported stdio/Streamable HTTP access and available bearer/header credentials.
 
-```json
-{ "mcpServers": { "remote-exec": { "mode": "gateway", "tools": ["exec", "machine_list"] } } }
-```
+## Catalogue workflow
 
-Set an empty array/object to replace an imported collection with an empty one. Explicit `command`/`url` replace the imported transport.
+1. `mcp_list_sources` identifies available indexed servers.
+2. `mcp_search_tools` finds relevant functions.
+3. `mcp_get_tool` retrieves the exact definition and schema.
+4. `mcp_call_tool` invokes the opaque source/tool IDs with `arguments`.
 
-### Per-entry options
+The model is not given raw server commands, environment secrets, routing URLs, or authentication headers. The server resolves IDs against the stored catalogue; unknown IDs and filtered tools fail rather than being reconstructed from model input.
 
-- `disabled: true` — keep config but skip it (shown `-> disabled`).
-- `mode: "direct" | "gateway" | "catalog"` — exposure mode (see above). Defaults to `direct` for explicit entries, `catalog` for Codex-imported ones.
-- `tools: [...]` — allow-list of upstream tool names to bridge.
-- `disabledTools: [...]` — remove tools after the allow-list.
-- `cwd` — child process working directory.
-- `startupTimeoutSec` — bounds init + first `tools/list` (default 20 s).
-- `toolTimeoutSec` — bounds each forwarded call; sends MCP cancellation on timeout.
-- Bridged names are sanitized to `[A-Za-z0-9_]` (e.g. `remote_exec__exec`).
-- A bridged name colliding with a native tool is skipped with a warning.
-- `type` is inferred (`command` → stdio, `url` → HTTP); aliases `"http"`, `"streamable-http"`, `"streamable_http"` accepted. **Legacy SSE and WebSocket are rejected.**
+Gateway mode exposes `{ "function": "name", "arguments": { ... } }` and a skill readable through `skills_read`. Direct mode retains the upstream's schema. All modes apply output limits and tool logging around dispatch.
 
-OAuth login/credential persistence is **not** implemented — an OAuth-protected upstream must be given a usable bearer token via `bearerTokenEnvVar` or an env-backed `Authorization` header.
+## Resources and file materialization
 
-### Resource links returned by upstream tools
+With `artifactEgress.enabled` true, upstream `resource_link` results are rewritten to opaque, peer-bound Codexify capabilities. Reads are size/timeout bounded; references expire according to `referenceTtlMs` (five minutes by default) and `maxReferences` (64). These are not the durable disk snapshots used by native file export.
 
-`resource_link` results work in **direct, gateway, and catalog** modes. Codexify does not expose the upstream URI downstream. Instead it returns a short-lived random `codexify://upstream-resource/...` capability tied to the exact upstream peer and resource URI. When the connector later calls `resources/read`, Codexify forwards that read over the existing authenticated upstream MCP transport, propagates cancellation, applies the upstream tool timeout, enforces `artifactEgress.maxFileBytes`, and rewrites returned `ResourceContents.uri` fields back to the opaque Codexify capability.
+**File materialization is off by default.** Disabled egress means new upstream file-resource links are unavailable, while ordinary text and image tool content remains usable. Do not enable it just to read a small text result. See [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference) and [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model).
 
-These mappings use `artifactEgress.referenceTtlMs` and `maxReferences`; unlike native `export_host_file` records/snapshots, upstream resources are fetched on demand, do not persist across restart, and do **not** consume the native `artifactEgress.maxSnapshotBytes` disk budget. Setting `artifactEgress.enabled: false` disables the native export tool and makes bridged upstream resource links unavailable. Codexify does not otherwise aggregate upstream `resources/list`, resource templates, prompts, or subscriptions.
+## Startup and troubleshooting
 
-## The startup banner tells you everything
+The startup banner and logs show each imported/explicit server, effective mode, tool counts, and failures. An optional failed upstream is skipped rather than making all native tools unavailable. Required discovery or invalid configuration can still fail startup.
 
-```text
-Codex MCP config discovery: /home/user/.codex/config.toml
-  idasql -> imported from Codex config
-Codex CLI MCP discovery: codex
-  idalib -> imported from Codex CLI (not present in config.toml)
-Tools loaded (114): 26 native + 88 upstream-facing MCP tools
-Upstream MCP servers:
-  idasql      -> catalog (12 private tool(s))
-  idalib      -> catalog (5 private tool(s))
-  remote-exec -> direct (84 tool(s))
-  brokensrv   -> FAILED: could not launch 'D:/wrong/path.exe': The system cannot find the path specified. (os error 3)
-```
-
-Imported servers (`idasql`, `idalib`) default to **catalog**, so their tools are private and together add just the four `mcp_*` discovery tools; the explicit `remote-exec` is **direct**, contributing its 84 tools individually. That's why `upstream-facing` (88) is `4 + 84`, not `12 + 5 + 84`.
-
-An upstream that fails to launch/connect/authenticate is **skipped**, never blocking startup or the native tools. **If a server doesn't show up, check the banner first — the most common cause is a wrong `command` path.**
-
-## Gateway mode
-
-Some clients (ChatGPT among them) won't reliably surface a large bridged tool set. **`mode: "gateway"`** collapses a whole server into a **single dispatcher tool plus a generated skill**:
-
-```json
-{ "mcpServers": { "remote-exec": { "mode": "gateway" } } }
-```
-
-It registers one tool named `remote_exec` taking `{ "function": "<name>", "arguments": { ... } }`, and auto-generates a skill (`skills_read name="remote-exec"`) documenting every function and its schema. So an 84-tool server shows up as **1 tool + 1 skill** instead of 84. `disabled`, `type`, `tools`, and `disabledTools` still apply. When the server was imported from Codex, the overlay alone is enough; include `command` and launch fields when it exists only in `codexify.config.json`.
-
-## Catalog mode
-
-**`mode: "catalog"`** keeps a server's tools out of the advertised surface entirely and makes them reachable through **progressive disclosure**. This is the **default for imported Codex servers** (`config.toml` and CLI, including plugins), so a large transitive tool set doesn't flood the connector; set `mode` explicitly to opt an explicit server in, or to force an imported one to `direct`/`gateway`.
-
-```json
-{ "mcpServers": { "idasql": { "mode": "catalog" } } }
-```
-
-However many catalog-mode servers you bridge, they collectively add just **four** fixed tools:
-
-- `mcp_list_sources` — list the indexed servers (id, name, provenance, transport category, tool count, and the server's own self-description).
-- `mcp_search_tools` — weighted (BM25) search across the private tool index; returns opaque source/tool ids and summaries.
-- `mcp_get_tool` — fetch one tool's full definition (description + input schema) by id.
-- `mcp_call_tool` — invoke a tool by its `source`/`tool` id with `arguments`; the call is forwarded verbatim to the upstream server.
-
-The full tool definitions live **only** in Codexify's process — the model sees them one lookup at a time. `disabled`, `type`, `tools`, and `disabledTools` still apply first, so a filtered-out tool never enters the index and can't be searched or called. `mcp_call_tool` resolves the model-supplied ids to a **stored** upstream tool name (never one reconstructed from model input) and fails closed on any unknown id. Only the server name, provenance, transport *category* (`stdio`/`streamable-http`), the upstream's self-reported implementation info, and per-tool definitions are ever exposed — never `url`, `command`, `env`, or auth headers. See **[[Security Model]]**.
+After changing schema-affecting MCP settings, apply any required restart, refresh the ChatGPT connector, and use a fresh conversation if its old schema cannot be updated. Settings tracks queued refresh progress. See [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting) and [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging).
 
 ---
 
-## See also
-
-- **[[Configuration]]** — the `codexMcp` and `mcpServers` blocks.
-- **[[Security Model]]** — the authority a bridged server delegates.
-- **[[AGENTS and Skills]]** — gateway mode's generated skill.
+Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/bridge.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/bridge.rs) · [src/types.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/types.rs).
