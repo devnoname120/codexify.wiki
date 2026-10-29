@@ -51,4 +51,4 @@ Do not remove checkpoint refs as a normal way to switch or continue a task. See 
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/diff.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/diff.rs) · [src/tools/show_diff.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/tools/show_diff.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/diff.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/diff.rs) · [src/tools/show_diff.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/tools/show_diff.rs).

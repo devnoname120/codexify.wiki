@@ -17,11 +17,13 @@ Active time is aggregated across conversations, so overlapping tasks can add up 
 
 Collection starts with new observed activity; historical chat text is not backfilled into invented usage. Older unattributed work can appear as Unattributed rather than receiving a guessed model. Statistics do not depend on enabling turn renewal or the progress journal.
 
+Confirmed fallback sends are attributed to the actual model and effort, including effort-only downgrades and turn renewals. The conversation picker follows the same confirmed selection while preserving a newer manual change; unsent attempts are not counted as confirmed turns.
+
 ## Share a card
 
 Choose **Share**, preview the selected range, then download **Static PNG** or **Animated SVG**, or copy the PNG when clipboard permission is available.
 
-Cards include turns, tool calls, completed goals, **Thinking hours** with an `h` suffix, and the top model. Pro is formatted inline (for example `GPT-5.6 Sol Pro`); other effort labels use parentheses. The “Thinking hours” label is a presentation label for the same estimated active time, not a new measurement of hidden reasoning.
+Cards include turns, tool calls, completed goals, **Thinking hours**, and the top model. Below 100 hours, time uses hours and minutes (`45h 1m`, `27h 23m`); at 100 hours or more it uses whole hours (`134h`), without decimals. The weekly recap also has its own time tile. Pro is formatted inline (for example `GPT-5.6 Sol Pro`); other effort labels use parentheses. The “Thinking hours” label is a presentation label for the same estimated active time, not a new measurement of hidden reasoning.
 
 Generation happens in the browser. Cards omit conversation titles, project paths, and conversation URLs and create no hosted public link. The SVG is self-contained and its preview can be paused; use PNG in viewers that do not support SVG animation. The weekly recap can share its own exact completed-week dates and totals.
 
@@ -47,4 +49,4 @@ See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat), [Con
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/usage_analytics.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/usage_analytics.rs) · [src/analytics_ui.js](https://github.com/devnoname120/codexify/blob/v2.3.9/src/analytics_ui.js).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/usage_analytics.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/usage_analytics.rs) · [src/analytics_ui.js](https://github.com/devnoname120/codexify/blob/v2.3.24/src/analytics_ui.js).

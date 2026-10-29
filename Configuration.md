@@ -1,6 +1,6 @@
 # Configuration
 
-Settings are camelCase JSON fields. **The tables below use v2.3.9 runtime defaults, not the illustrative values in the full example.** Existing explicit values survive upgrades; an older installation does not automatically adopt every new default.
+Settings are camelCase JSON fields. **The tables below use v2.3.24 runtime defaults, not the illustrative values in the full example.** Existing explicit values survive upgrades; an older installation does not automatically adopt every new default.
 
 ## Choose and edit the file
 
@@ -23,7 +23,7 @@ Minimal shape (replace the path):
 }
 ```
 
-The [full example](https://github.com/devnoname120/codexify/blob/v2.3.9/codexify.config.example.json) covers every supported field and disabled sample upstreams. Its paths, IDs, URLs, and selected event values are examples, not a ready-to-run default file.
+The [full example](https://github.com/devnoname120/codexify/blob/v2.3.24/codexify.config.example.json) covers every supported field and disabled sample upstreams. Its paths, IDs, URLs, and selected event values are examples, not a ready-to-run default file.
 
 ## Lifecycle and migration
 
@@ -31,7 +31,7 @@ Current `schemaVersion` is 1. Unversioned config is treated as schema 0. Startup
 
 Legacy `markdownChat` migrates to `agentChat`, `review` to `diff`, and removed command-allowlist/old artifact-cache fields are discarded. `multiProject` and `--multi-project` cannot disable current workspace selection. `agentChat.analyticsEnabled` is ignored; collection is always active. Use `experimental.*` for current annotation overrides.
 
-Settings indicates when a restart is required. Automatic retries, progress-journal controls, turn renewal, message mode, and Extras preferences apply live. Annotation hints also apply live. Schema-affecting changes queue connector refresh after a ten-second debounce; restart-required changes wait for restart first. The running server, refreshed connector, and an older conversation schema remain distinct states.
+Settings indicates when a restart is required. The global Automatic retries policy, progress-journal controls, turn renewal, message mode, and Extras preferences apply live. Offline timeout and retry-timing changes require a restart. Annotation hints also apply live. Schema-affecting changes queue connector refresh after a ten-second debounce; restart-required changes wait for restart first. The running server, refreshed connector, and an older conversation schema remain distinct states.
 
 ## General, access, and transport
 
@@ -97,10 +97,11 @@ See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Pr
 | --- | --- | --- |
 | `agentChat.enabled` | `true` | Expose chat, progress, attachment, pairing, and goal tools and the owner listener. |
 | `agentChat.port` | `3120` | Loopback owner-chat listener. Null requests an OS-assigned port; must differ from MCP port. |
-| `agentChat.maxWaitMs` | `55000` | Default chat wait, 1,000–300,000 ms. Long waits must also fit transport deadlines. |
+| `agentChat.maxWaitMs` | `55000` | Default `chat_await`, `turn_completed`, and `ticket_wait` wait, 1,000–300,000 ms. Long waits must also fit transport deadlines. |
+| `agentChat.offlineTimeoutMinutes` | `5` | Whole minutes 1–1,440 for offline display, queue delivery, goal recovery, notifications and active-time eligibility; restart required. |
 | `agentChat.defaultMessageMode` | `"queue"` | `queue` or `steer`; a requested answer is delivered directly regardless of the default. |
 | `agentChat.rolloutEnabled` | `true` | Enable the progress journal without deleting existing reports when disabled. |
-| `agentChat.rolloutReminderInterval` | `25` | Work-call interval for progress reminders. |
+| `agentChat.rolloutReminderInterval` | `25` | Work-call interval, 1–10,000; app polling, chat waits/completion, goal finishing, pairing verification and ticket waits do not count. |
 | `agentChat.automation.enabled` | `true` | Enable browser fallback; installation, sign-in, exact connector name, and pairing are still required. |
 | `agentChat.automation.connectorName` | `""` | Exact installed ChatGPT connector/plugin name. No assumed default; required before new-chat/goal work. |
 | `agentChat.automation.descriptorPath` | `"~/.codexify/browser/descriptor.json"` | Private companion connection descriptor; absolute or `~/` path. |
@@ -120,18 +121,12 @@ See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Pr
 | `agentChat.notifications.urls` | Required 1–32 URLs when configured | Apprise service URLs; credentials in them are sensitive. |
 | `agentChat.notifications.pythonPath` | `python3` (Unix), `python` (Windows) | Python executable with Apprise installed. |
 | `agentChat.notifications.timeoutMs` | `15000` | Provider subprocess deadline, 1,000–60,000 ms. |
-
 | `agentChat.notifications.events.messages` | `true` | Ordinary agent messages/progress. Event filters matter only when notifications are configured. |
-
 | `agentChat.notifications.events.completed` | `true` | Explicit completed chat/goal events. Event filters matter only when notifications are configured. |
-
 | `agentChat.notifications.events.inputRequired` | `true` | Requests for user input or needed approval. Event filters matter only when notifications are configured. |
-
 | `agentChat.notifications.events.goalBlocked` | `true` | Blocked goal with reason. Event filters matter only when notifications are configured. |
-
 | `agentChat.notifications.events.errors` | `true` | Failures without an automatic retry pending. Event filters matter only when notifications are configured. |
-
-| `agentChat.notifications.events.offline` | `true` | Five-minute inactivity transitions. Event filters matter only when notifications are configured. |
+| `agentChat.notifications.events.offline` | `true` | Inactivity transitions at `agentChat.offlineTimeoutMinutes`. Event filters matter only when notifications are configured. |
 
 
 Notification event defaults are true when the event block is omitted. The full example explicitly turns some events off; those example choices are not the runtime defaults.
@@ -147,6 +142,23 @@ Default request-block patterns (the switch is off):
 ```
 
 See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat) and [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation) for timing, retries, and queue semantics.
+
+### Retry timing fields
+
+All fields are under `agentChat.automation.retryTimings`; values are seconds except `jitterPercent`. Arrays contain 1–32 delays, each a whole number from 1–86,400. Scalar delays use the same seconds range; jitter accepts 0–100. A timing edit requires restart. These are failure/recovery budgets, separate from the offline inactivity timeout.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `agentChat.automation.retryTimings.actionDelaysSeconds` | `[30,60,120,240,480]` | Eligible confirmed-unsent action failures. |
+| `agentChat.automation.retryTimings.chatgptAccessDelaysSeconds` | `[180,300,600,1200,1800,3600]` | Eligible sign-in, conversation-access and editor-insertion failures. |
+| `agentChat.automation.retryTimings.goalRecoveryDelaysSeconds` | `[60,120,240]` | Guarded goal/renewal recovery after a turn was accepted or did not produce activity. |
+| `agentChat.automation.retryTimings.jitterPercent` | `10` | Maximum positive jitter applied to deadlines. |
+| `agentChat.automation.retryTimings.approvalResumeGraceSeconds` | `180` | Wait for an approved existing turn to resume. |
+| `agentChat.automation.retryTimings.conversationLoadIntervalSeconds` | `180` | Shared normal conversation-load interval. |
+| `agentChat.automation.retryTimings.conversationUnavailableCooldownSeconds` | `300` | Shared cooldown after unavailable-conversation failures. |
+| `agentChat.automation.retryTimings.rateLimitCooldownSeconds` | `180` | Shared cooldown after rate limiting. |
+
+An existing cooldown does not count as an attempt or consume a failure retry. The waiting bar shows its countdown and queue position, with **Do now** and **Cancel** controls. See [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation).
 
 ## Extras
 
@@ -263,8 +275,6 @@ Materialization defaults off. Uploads and inline text/image attachment content r
 | `codexMcp.useCli` | `true` | Use bounded CLI/plugin enrichment in addition to config-file parsing. |
 | `codexMcp.cliPath` | `CODEX_CLI_PATH`, else `codex` on PATH | CLI executable for enrichment. |
 | `mcpServers` | `{}` | Explicit entries or same-name overlays on imported servers. |
-
-
 | Setting | Default / meaning when omitted | Purpose |
 | --- | --- | --- |
 | `mcpServers.<name>.command` | Required for stdio | Executable for stdio. |
@@ -304,8 +314,8 @@ See [Bridging MCP servers](https://github.com/devnoname120/codexify/wiki/Bridgin
 | `experimental.forceIdempotentToolAnnotations` | `null` | Override idempotence only when explicitly set; null preserves tool hints. |
 
 
-Annotation settings affect host hints only. Agent tickets require serialized model calls and have uncertainty/recovery trade-offs; read the [technical reference](https://github.com/devnoname120/codexify/blob/v2.3.9/docs/REFERENCE.md#agent-tickets) before enabling them.
+Annotation settings do not change tool implementations or OS permissions. When forced read-only annotations are enabled, generated agent instructions also omit the obsolete instruction to stop merely because only read-only declarations are exposed; explicit user constraints still apply. Agent tickets require serialized model calls and use ticketless, read-only `ticket_wait` for lease recovery; read the [technical reference](https://github.com/devnoname120/codexify/blob/v2.3.24/docs/REFERENCE.md#agent-tickets) before enabling them.
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/config.rs) · [src/types.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/types.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/config.rs) · [src/types.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/types.rs) · [src/markdown_chat/mod.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/markdown_chat/mod.rs).

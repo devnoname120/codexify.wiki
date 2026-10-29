@@ -1,6 +1,6 @@
 # Workspace selection and multi-project mode
 
-Every conversation can select a project, worktree, or private scratch workspace. The legacy `multiProject` key and `--multi-project` flag are accepted for compatibility, but cannot turn selection off in v2.3.9. The historical page URL is retained so existing links still work.
+Every conversation can select a project, worktree, or private scratch workspace. The legacy `multiProject` key and `--multi-project` flag are accepted for compatibility, but cannot turn selection off in v2.3.24. The historical page URL is retained so existing links still work.
 
 `workDir` / `--work-dir` is the **access root** for ordinary project selection. One service can handle several projects and conversations.
 
@@ -17,6 +17,7 @@ The setup card offers:
 
 - Searchable local projects, with a **Worktrees** action for each project.
 - A project path or supported Git repository/PR/branch/commit URL.
+- In standalone **New chat**, **New project** creates and selects a new folder directly under the configured access root. Existing names and path separators are rejected; it does not create a Git commit.
 - **Create a worktree for the selected project**.
 - **Chat without a project** for an explicitly requested scratch workspace.
 
@@ -34,9 +35,13 @@ Tool examples:
 
 Pass one of these objects to `set_project_root`, then call `get_agent_brief`. Ordinary paths must canonicalize inside the configured access root. Arbitrary outside paths, traversal, and symlink escapes are rejected.
 
+Standalone **New chat** also accepts ordinary non-Git folders and repositories with `git init` but no commit. They are used directly when a Git worktree cannot be created. Cloning, copying, worktree preparation and new-chat creation show progress text/bars, elapsed time and the latest update.
+
+In the Projects sidebar, linked worktrees are grouped under their base project; the chat header still identifies its actual workspace.
+
 ## Git URLs
 
-Provider-independent HTTPS/SSH clone URLs ending in `.git` are supported, including SCP-style SSH forms. GitHub also supports repository roots without `.git`, branch URLs, pull-request URLs, and full-40-hex commit URLs.
+Provider-independent HTTPS/SSH repository URLs work with or without `.git`, including supported SCP-style SSH forms. For a suffixless candidate, Codexify probes it with Git and retries with `.git` appended if the first probe fails; an arbitrary web page is not accepted merely because it looks like a URL. GitHub also supports branch URLs, pull-request URLs, and full-40-hex commit URLs.
 
 A unique matching local checkout is reused when possible; otherwise cloning uses `projectCloneDir`, which must stay inside the access root. An exact requested GitHub target is fetched and verified. Codexify does not reset an unrelated source checkout to satisfy it: a managed worktree can hold the target, or a no-worktree selection must already match it. Multiple matching checkouts are an ambiguity, not permission to pick one.
 
@@ -83,4 +88,4 @@ Bindings and worktrees provide logical organization. Shell commands remain unres
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/project_bindings.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/project_bindings.rs) · [src/tools/workspace_ui.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/tools/workspace_ui.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/project_bindings.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/project_bindings.rs) · [src/tools/workspace_ui.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/tools/workspace_ui.rs).

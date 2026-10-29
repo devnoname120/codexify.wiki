@@ -30,11 +30,23 @@ Yes. Choose **Worktrees → New from here**, or a validated registered base with
 
 ## How do I continue in a fresh ChatGPT conversation?
 
-Use the generated full continuation prompt and `continue_task`. It transfers the existing task and retires its old physical owner. The legacy `resumePath` option only reuses the workspace; it does not transfer chat/process/diff ownership. See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory).
+For manual takeover, use the generated full continuation prompt and `continue_task`. Verified browser automation handles stale-schema and conversation-length replacement automatically before its next normal submission. It transfers the existing task and retires its old physical owner. The legacy `resumePath` option only reuses the workspace; it does not transfer chat/process/diff ownership. See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory).
 
 ## Where are the chat controls, and why does Return queue?
 
-Run `codexify chat` for the private owner interface. Queue is the default mode; Steer is immediate. While the agent waits for your answer, Return and the modified Return send the answer directly. See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
+Run `codexify chat` for the private owner interface. Queue is the default mode; Steer releases input for the current turn, with browser wake-up still subject to its queue/cooldown when offline. Hold the send button to choose either mode for just one message. While the agent waits for your answer, Return and the modified Return send the answer directly. See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
+
+## Why can a goal be active while the agent is offline?
+
+Goal status is the saved objective state; presence is based on observed tool activity and explicit waits/leases. ChatGPT can be thinking or stopped while the goal remains active. `agentChat.offlineTimeoutMinutes` controls display and automatic offline eligibility together (default 5; restart to change). The queue/sending/first-tool-call indicators and browser waiting bar show dispatch progress. See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
+
+## Why does waiting for cooldown not show Retry?
+
+The action has not failed or spent a retry merely by encountering an existing cooldown. The waiting bar shows a gray spinning hourglass, countdown and queue position, with **Do now** and **Cancel** even without a goal. Do now overrides Codexify's local cooldown for one attempt; it cannot remove ChatGPT's own limit.
+
+## Where is the explanation for a blocked or completed goal?
+
+`goal_finish` requires a concrete reason plus unblock steps for a blocker, or a work/results/verification summary plus suggested next steps for completion. These reports appear inline in persistent chat history. A new message sent after blocking can wake an offline conversation; earlier queued requests remain private.
 
 ## Are unread dots shared across browsers?
 
@@ -62,7 +74,7 @@ Thinking hours is the stats card label for estimated active time, not private re
 
 ## How many tools are available?
 
-The v2.3.9 default registry has 47 model-visible native tools plus 15 app-only helpers before upstream imports. Materialization adds an export tool; disabled features, authorization, widgets, and MCP exposure change the surface. Use the live schema and [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference), not the old single-project/multi-project counts.
+The v2.3.24 default registry has 47 model-visible native tools plus 15 app-only helpers before upstream imports. Experimental agent tickets add `ticket_wait`; materialization adds an export tool; disabled features, authorization, widgets, and MCP exposure change the surface. Use the live schema and [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Reference), not the old single-project/multi-project counts.
 
 ## Why are there logs without an explicit audit filename?
 
@@ -74,4 +86,4 @@ No. It is an independent MIT-licensed project using MCP and the official tunnel 
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/config.rs) · [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/registry.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/config.rs) · [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/registry.rs).

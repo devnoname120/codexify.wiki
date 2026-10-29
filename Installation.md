@@ -57,7 +57,7 @@ cargo build --release --locked
 ./target/release/codexify --help
 ```
 
-Use a release tag when you need reproducible documented behavior. Building the Rust server does not package the browser companion; its build and packaging instructions are in [browser-companion](https://github.com/devnoname120/codexify/tree/v2.3.9/browser-companion).
+Use a release tag when you need reproducible documented behavior. Building the Rust server does not package the browser companion; its build and packaging instructions are in [browser-companion](https://github.com/devnoname120/codexify/tree/v2.3.24/browser-companion).
 
 ## Background service
 
@@ -74,7 +74,11 @@ codexify service restart
 codexify service logs -f
 ```
 
-`start`, `stop`, and `restart` change current running state without changing login startup. `enable` starts the service and enables startup; `disable` stops it and disables startup. `service status` reports the supervisor, not proof that the tunnel is healthy; use `codexify doctor` as well.
+`start`, `stop`, and `restart` manage current running state without changing login startup. `enable` enables startup and requests a start; `disable` requests a stop and disables startup. `service status` reports the native manager's state, not proof that the HTTP server/tunnel is healthy or that every child has exited; use individual `doctor` results and HTTP health as well.
+
+On Windows, registration uses private UTF-8 `install.ps1` and `supervisor.ps1` files under `~/.codexify/service/`. The hidden launcher restarts unexpected supervisor exits, including code zero. For a configured fixed MCP port, six consecutive failed local probes after the first healthy response trigger server-tree recovery; slow initial startup and a responsive reconnecting tunnel do not. This local liveness check is independent of the agent offline timeout. Recognized old launchers are migrated by start/restart/enable.
+
+**Windows caveat for v2.3.24:** a Task Scheduler stop/disable result can leave a supervisor/server child running. Check actual health/processes before assuming it stopped or retrying replacement. Environment-specific installation denials and exits are still being tracked in [issue #14](https://github.com/devnoname120/codexify/issues/14); see [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting#windows-service-installation-updates-or-unexpected-exits).
 
 Service configurations need an absolute, existing `workDir`. Prefer `file:/absolute/path` tunnel key references because a login service may not inherit your terminal's exported variables.
 
@@ -95,6 +99,8 @@ codexify browser status
 
 After installation, use **Settings → Browser → Stop browser**, then **Start browser**. A protocol-compatible older companion can otherwise remain installed or running after a server-only update. Browser profiles, sign-in, pairings, and saved chat data are retained. See [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation) for deliberate-stop behavior and [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting) for readiness and connector refresh.
 
+On Windows, updater scripts preserve Unicode paths and use a typed .NET null for atomic status replacement under PowerShell 5.1. Worker startup is recorded before the handoff delay. If a record remains scheduled for a minute, a bounded scheduler check can report an absent/stopped task's result and release that operation's lock; running, queued or unverifiable tasks are preserved.
+
 The update UI reports download, verification, replacement/restart, and reconnect/readiness progress. A new server process can still be loading MCP servers, plugins, or the companion; wait for readiness before treating it as usable.
 
 ## State and migration
@@ -107,4 +113,4 @@ Continue with [Quick start](https://github.com/devnoname120/codexify/wiki/Quick-
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [install.sh](https://github.com/devnoname120/codexify/blob/v2.3.9/install.sh) · [src/agent_automation/install.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/agent_automation/install.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [install.sh](https://github.com/devnoname120/codexify/blob/v2.3.24/install.sh) · [src/agent_automation/install.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/agent_automation/install.rs) · [src/service.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/service.rs) · [src/self_update.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/self_update.rs).

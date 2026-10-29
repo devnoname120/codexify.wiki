@@ -77,8 +77,8 @@ With `artifactEgress.enabled` true, upstream `resource_link` results are rewritt
 
 The startup banner and logs show each imported/explicit server, effective mode, tool counts, and failures. An optional failed upstream is skipped rather than making all native tools unavailable. Required discovery or invalid configuration can still fail startup.
 
-After changing schema-affecting MCP settings, apply any required restart, refresh the ChatGPT connector, and use a fresh conversation if its old schema cannot be updated. Settings tracks queued refresh progress. See [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting) and [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging).
+After changing schema-affecting MCP settings, apply any required restart and refresh the ChatGPT connector. Verified browser automation detects a mismatched conversation schema and re-pairs a fresh physical ChatGPT conversation before normal sends, retries or renewals, preserving the logical task and pending messages. Use the generated full continuation prompt for a manual takeover. Settings tracks queued refresh progress. See [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting) and [Audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging).
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/bridge.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/bridge.rs) · [src/types.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/types.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/bridge.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/bridge.rs) · [src/types.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/types.rs).

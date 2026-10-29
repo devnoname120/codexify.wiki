@@ -1,6 +1,6 @@
 # Tools reference
 
-This reference is generated against the **v2.3.9 native registry and input schemas**. The default configuration has **47 model-visible native tools** and **15 private app-only helpers**, before bridged servers. Egress adds `export_host_file`; switches, authorization, widgets, and upstream exposure affect the live surface. There is no separate current single-project/multi-project tool count.
+This reference is reviewed against the **v2.3.24 native registry and input schemas**. The default configuration has **47 model-visible native tools** and **15 private app-only helpers**, before bridged servers. Experimental agent tickets add `ticket_wait`; egress adds `export_host_file`; switches, authorization, widgets, and upstream exposure affect the live surface. There is no separate current single-project/multi-project tool count.
 
 The argument column lists required fields first, followed by optional fields in parentheses. Consult the live input schema for types and validation. All names are case-sensitive; model-facing dotted Codex names use underscores in MCP.
 
@@ -84,7 +84,7 @@ The argument column lists required fields first, followed by optional fields in 
 | `goal_read` | None | Read current objective, revision, and status. |
 | `goal_set` | `requestId`, `expectedRevision`, `markdown` | Create/update and activate a goal with request/revision checks. |
 | `goal_resume` | `requestId`, `expectedRevision` | Resume a paused/blocked goal with request/revision checks. |
-| `goal_finish` | `expectedRevision`, `status` (`reason`, `summary`) | Finish as completed or blocked; blocked needs a reason. |
+| `goal_finish` | `expectedRevision`, `status`, `nextSteps`; `summary` for completed or `reason` for blocked | Publish the required work/results/verification or blocker/unblock report inline; the formatted report is capped at 4,096 UTF-8 bytes. |
 | `self_update` | `confirm` | Explicitly authorized verified server update; requires confirm true. |
 
 ## Files and materialization
@@ -97,7 +97,7 @@ When enabled, native export can retain an immutable disk snapshot; durable capab
 
 ## Execution and output semantics
 
-`apply_patch` carries the raw patch as a JSON `input` string. `exec_command` uses plain pipes; `tty: true` is rejected. A model-provided shell is restricted to recognized installed shell types by basename, but the command itself is unrestricted as the service account.
+`apply_patch` carries the raw patch as a JSON `input` string. `exec_command` uses plain pipes; `tty: true` is rejected. A model-provided shell is restricted to recognized installed shell types by basename, but the command itself is unrestricted as the service account. Windows pipe-based commands and management probes use console isolation. The initial Windows `exec_command` yield budget is at least 10 seconds (up to the 30-second cap), with early return when the command finishes; this is a response-wait budget rather than an execution timeout.
 
 Resident handles are scoped to task/conversation identity and kept in memory. `write_stdin` can poll with no input; idle expiry and shutdown reap sessions. A live full-task handoff can transfer ownership. A workspace-only resume does not transfer handles, and a server restart does not recreate them.
 
@@ -129,10 +129,12 @@ With `uiWidgets: false`, built-in app resources and relevant UI helpers/payloads
 
 Catalog-mode upstreams share `mcp_list_sources`, `mcp_search_tools`, `mcp_get_tool`, and `mcp_call_tool`. Direct/gateway tools depend on actual upstream discovery and filters. See [Bridging MCP servers](https://github.com/devnoname120/codexify/wiki/Bridging-MCP-Servers).
 
-Optional agent tickets add `codexify_ticket` / `new_codexify_ticket` coordination to applicable calls rather than a new standalone native tool. They require serial calls and do not provide authentication or exactly-once side effects.
+`experimental.agentTickets: true` adds the read-only, ticketless **`ticket_wait`** tool with no arguments, as well as `codexify_ticket` / `new_codexify_ticket` coordination fields. A rejected branch repeats `ticket_wait` until it receives a renewed ticket, then reads recent progress before continuing. It uses `agentChat.maxWaitMs` and does not extend the winner's lease, claim user messages, or count as work. Normal authorization/ownership checks still apply. Calls remain serial; tickets do not provide authentication or exactly-once side effects.
+
+Chat writes, questions, rollout updates, goal reports and wait timeouts are non-terminal protocol operations. A completed goal directs `turn_completed`; a blocked goal directs `chat_await` for needed input. Descriptions and replies require continued work or repeated appropriate waits rather than a normal final answer based only on elapsed time. See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory#agent-ticket-recovery).
 
 See [Agent chat](https://github.com/devnoname120/codexify/wiki/Agent-Chat), [Diff checkpoints](https://github.com/devnoname120/codexify/wiki/Diff-Checkpoints), [Configuration](https://github.com/devnoname120/codexify/wiki/Configuration), and [CLI reference](https://github.com/devnoname120/codexify/wiki/CLI-Reference).
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/registry.rs) · [src/tools/mod.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/tools/mod.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/registry.rs) · [src/tools/mod.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/tools/mod.rs) · [src/tools/goal.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/tools/goal.rs) · [src/tools/ticket_wait.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/tools/ticket_wait.rs).

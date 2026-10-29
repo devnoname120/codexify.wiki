@@ -4,7 +4,7 @@
 
 ## Project instructions
 
-**The selected workspace is the discovery boundary in v2.3.9. Codexify does not scan its parents for project instructions.** This replaces the older wiki's description of walking to an ancestor `.git` root.
+**The selected workspace is the discovery boundary in v2.3.24. Codexify does not scan its parents for project instructions.** This replaces the older wiki's description of walking to an ancestor `.git` root.
 
 Within the selected directory, precedence is:
 
@@ -64,4 +64,4 @@ See [Configuration](https://github.com/devnoname120/codexify/wiki/Configuration)
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/project_doc.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/project_doc.rs) · [src/skills.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/skills.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/project_doc.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/project_doc.rs) · [src/skills.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/skills.rs).

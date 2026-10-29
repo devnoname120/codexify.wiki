@@ -23,9 +23,10 @@ The default mode is **Queue** (`agentChat.defaultMessageMode: "queue"`). Change 
 - **Return / send button:** use the selected mode.
 - **Cmd+Return** on macOS or **Ctrl+Return** on Windows/Linux: use the other mode for one message.
 - **Shift+Return:** newline.
+- **Hold the send button:** choose Steer or Queue for this message without changing the saved default; touch, mouse, and keyboard controls are supported.
 - **When the agent is waiting for your answer:** send it directly; Return and the modified Return do not leave the answer queued.
 
-Steering delivers new input immediately. Queued messages and their attachments remain private until released, with Edit, Trash, and Steer controls. Normal completion releases the oldest eligible queued message; a request for user input does not. An unfinished or blocked goal keeps queued messages private until the goal is completed. Ordinary online delivery uses chat tools rather than posting another ChatGPT prompt.
+Steering makes input eligible for the current turn rather than holding it in the private future-request queue. Delivery occurs through the next chat/tool read, or a browser wake-up when offline. Queued messages and their attachments remain private until released, with Edit, Trash, and Steer controls. Normal completion releases the oldest eligible queued message; a request for user input does not. An unfinished goal keeps future queued requests private until eligible release. If an offline goal is already blocked and you submit a new message, that new input can wake the conversation without manual steering. Requests queued before the block remain private; a new answer does not release that older queue. Ordinary online delivery uses chat tools rather than posting another ChatGPT prompt.
 
 ## Agent tools and receipts
 
@@ -36,13 +37,15 @@ Steering delivers new input immediately. Queued messages and their attachments r
 | `chat_await` | Wait for needed user input; does not release the private queue. |
 | `turn_completed` | Complete the current request and release eligible queued work, or wait for more work. |
 
-The default wait is **55 seconds**, configurable from 1–300 seconds. A timeout is a wait outcome, not a new user message. An active or blocked goal must be resolved through its goal protocol rather than silently ending work.
+The default wait is **55 seconds**, configured by `agentChat.maxWaitMs` from 1–300 seconds. `chat_await`, `turn_completed`, and experimental `ticket_wait` use this budget. A timeout is a wait outcome, not a new user message. Descriptions and replies direct the agent to continue useful work or repeat the appropriate wait instead of writing a normal ChatGPT final answer merely because time elapsed. Asking a question or writing a progress report does not itself end the request.
 
-User receipts distinguish saved, delivered to the agent, and acknowledged through chat tools. They are tool-activity receipts, not proof of model comprehension. Presence also reflects tool activity: online under three minutes, last-seen/away from three to five minutes, and offline afterward. A waiting-for-input state is distinct from active work.
+User receipts distinguish saved, delivered to the agent, and acknowledged through chat tools. They are tool-activity receipts, not proof of model comprehension. Presence also reflects tool activity. By default, recent activity is online for three minutes, then last-seen/away until five minutes, then offline. **Settings → Chats & goals → Offline timeout** sets `agentChat.offlineTimeoutMinutes` (whole minutes 1–1,440; default 5; restart required). The same timeout governs offline display, queue delivery, goal recovery, notifications, and active-time eligibility. Explicit input-wait/presence leases are tracked separately. Inactivity alone cannot distinguish a thinking model from one that has stopped.
+
+An active goal means the objective is still enabled; it does not prove an agent is currently running. Offline wake-up indicators distinguish **Queued to wake**, **Sending to ChatGPT**, and **Sent · waiting for agent** until the first tool call. Browser-cooldown waits show a gray spinning hourglass, remaining time, and position in the shared queue. A waiting bar also appears without a goal, with **Do now** and **Cancel** controls. **Do now** overrides the local cooldown for that attempt; it does not bypass ChatGPT's own limits.
 
 ## Sidebar and unread state
 
-Projects and Recent switch between grouping and latest activity. Search covers persisted transcripts, including history outside the current message page. Rename chat stores a persistent custom title; clearing it restores the derived title.
+Projects and Recent switch between grouping and latest activity. Linked worktrees are grouped under their base project, while each conversation keeps its actual workspace path. Search covers persisted transcripts, including history outside the current message page. Rename chat stores a persistent custom title; clearing it restores the derived title.
 
 Unread positions are **server-persisted and shared across browsers**. Only incoming agent messages or visible warnings can create a blue dot. Your own messages, tool calls, and sent/read receipt changes do not. Viewing a chat acknowledges the entries actually loaded for display; newer entries remain unread. This is separate from the agent's delivery/read cursor.
 
@@ -65,15 +68,15 @@ The command forms are `/goal set`, `/goal run`, `/goal stop`, `/goal clear`, and
 - `goal_read` — read the current revision and objective.
 - `goal_set` — create/update and activate with `requestId`, `expectedRevision`, and `markdown`.
 - `goal_resume` — resume a paused/blocked goal with revision and request ID checks.
-- `goal_finish` — mark it `completed` or `blocked`; a blocked result needs a reason.
+- `goal_finish` — supply `expectedRevision`, `status`, and mandatory `nextSteps`. Completed goals also require a `summary` covering work/results/verification; blocked goals require a `reason` explaining the concrete blocker and `nextSteps` specifying the exact input, action, or external change needed.
 
-These state changes must match the current revision. A completed-looking ordinary reply alone does not finish an active goal. Browser send acceptance alone does not prove the agent resumed work.
+These state changes must match the current revision. The combined formatted result must fit within 4,096 UTF-8 bytes. Completion and blocker reports appear persistently inline in conversation history; completed `nextSteps` should explicitly say none when there is no follow-up. After completion the agent calls `turn_completed`; after blocking it calls `chat_await` for the required input and resumes the goal once the blocker is resolved. The protocol directs repeated waits rather than ending the assistant turn. A completed-looking ordinary reply alone does not finish a goal, and browser send acceptance alone does not prove the agent resumed work.
 
 Pending automatic retries use a red spinning indicator. Exhausted or paused failures require attention instead of looking like successful active work. Pause retries and Dismiss are separate from pausing or clearing the goal; see [Browser automation](https://github.com/devnoname120/codexify/wiki/Browser-Automation).
 
 ## Progress, notifications, and mobile
 
-`rollout.md` records progress separately from `CHAT.md`. The default checkpoint reminder is 25 work calls; `rollout_read` and `rollout_update` handle recovery. [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory) explains retention and full task handoff.
+`rollout.md` records progress separately from `CHAT.md`. The default checkpoint reminder is 25 work calls, excluding `chat_await`, `turn_completed`, `goal_finish`, `ticket_wait`, pairing verification, and app-only polling; `rollout_read` and `rollout_update` handle recovery. [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory) explains retention and full task handoff.
 
 Notifications are optional Apprise URLs and need Python/Apprise on the service computer. Event filters cover ordinary messages, completion, input requests, blocked goals, errors, and offline transitions. Errors awaiting automatic retry stay quiet; input requests are deduplicated until you reply. See [Configuration](https://github.com/devnoname120/codexify/wiki/Configuration).
 
@@ -85,4 +88,4 @@ Browser Start/Stop, sign-in, connector refresh, and model refresh belong to **gl
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/markdown_chat/mod.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/markdown_chat/mod.rs) · [src/owner_chat.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/owner_chat.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/markdown_chat/mod.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/markdown_chat/mod.rs) · [src/owner_chat.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/owner_chat.rs) · [src/tools/goal.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/tools/goal.rs) · [src/owner_chat/wake.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/owner_chat/wake.rs).

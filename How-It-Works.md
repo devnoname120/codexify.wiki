@@ -47,9 +47,11 @@ An unselected conversation receives a project/scratch picker and selection guida
 
 ## Chat delivery and automation
 
-Online messages use `CHAT.md`, chat tools, and native tool-result delivery. Queue mode keeps future requests private until eligible release. `chat_await` means user input is needed; `turn_completed` means the current request is finished unless a goal still requires work.
+Online messages use `CHAT.md`, chat tools, and native tool-result delivery. Queue mode keeps future requests private until eligible release. New input submitted after a goal is already blocked can wake that offline task, while requests queued before the block remain private. `chat_await` means user input is needed; `turn_completed` means the current request is finished unless a goal still requires work.
 
 Offline eligibility can queue a browser action for a verified pairing. The shared companion navigates only as needed, verifies account/model/connector, handles a current approval before considering continuation, and proves semantic submission acceptance. Stop and confirmation each have up to 20 seconds to settle; Send has a five-second ownership hold. It releases the queue after submission rather than observing the whole response forever.
+
+An existing global browser cooldown is a queued wait, not a failed attempt or an extra backoff. Its countdown/queue-position controls are separate from the configured failure retry schedules and offline inactivity timeout.
 
 Error retry state is persisted. A deliberate user pause/dismiss or global retry disable is honored. Fresh native activity can retire stale goal-only continuation failures. Accepted/uncertain user messages are not treated as unsent and automatically repeated.
 
@@ -57,7 +59,7 @@ Error retry state is persisted. A deliberate user pause/dismiss or global retry 
 
 The server, connector, and current conversation can carry different schema versions. Native tunnel routes track the version actually served by `tools/list` per tunnel, including anonymous discovery; external routes use identifiable caller scope. Widget polling and opening settings do not count as refresh.
 
-A connector refresh updates host discovery. An old conversation can still need a new-chat continuation because its model-visible schema is cached. Schema-affecting edits queue a debounced refresh, with restart-required changes waiting for restart first.
+A connector refresh updates host discovery. Pairing records the physical conversation's connector schema; mismatched schemas and conversation-length limits cause automatic replacement/re-pairing before normal sends, retries, queued delivery or renewal. The logical task/workspace/goal and pending messages remain, and normal submission waits for current-schema pairing. Manual full-task continuation remains available. Schema-affecting edits queue a debounced refresh, with restart-required changes waiting for restart first.
 
 ## Persistent and transient state
 
@@ -67,4 +69,4 @@ See [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-a
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/server.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/server.rs) · [src/agent_automation/supervisor.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/agent_automation/supervisor.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/server.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/server.rs) · [src/agent_automation/supervisor.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/agent_automation/supervisor.rs).

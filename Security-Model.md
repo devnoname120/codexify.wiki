@@ -54,7 +54,7 @@ Native exports are confined regular files. Eligible files get immutable snapshot
 
 ## Hints, widgets, and experimental tickets
 
-Tool annotations, `uiWidgets`, and experimental annotation overrides change host declarations or presentation, not implementations or OS authority. Hiding a card does not disable the underlying tool. Agent tickets are optional duplicate-branch coordination, not authentication or exactly-once execution; a ticket mismatch cannot undo already-running commands.
+Tool annotations, `uiWidgets`, and experimental annotation overrides change host declarations or presentation, not implementations or OS authority. Hiding a card does not disable the underlying tool. Agent tickets are optional duplicate-branch coordination, not authentication or exactly-once execution; a ticket mismatch cannot undo already-running commands. `ticket_wait` is a read-only, ticketless lease-wait operation with normal caller authorization/ownership checks. Repeated waits do not extend the winning branch's lease or grant project access. Browser prompts receive fresh scoped tickets without stealing an in-flight reservation.
 
 Worktree setup scripts default off. Enabling `worktrees.allowSetupScript` permits arbitrary repository-influenced creation-time execution outside the ordinary command tool flow.
 
@@ -68,4 +68,4 @@ Read [Tools reference](https://github.com/devnoname120/codexify/wiki/Tools-Refer
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/auth.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/auth.rs) · [src/safe_path.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/safe_path.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/auth.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/auth.rs) · [src/safe_path.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/safe_path.rs).

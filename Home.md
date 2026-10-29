@@ -37,12 +37,22 @@ Every conversation selects an authorized project, a registered worktree, or a pr
 - [Diagnostics and audit logging](https://github.com/devnoname120/codexify/wiki/Audit-Logging) — current logging defaults, redaction, and how to turn logging off.
 - [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model) — credentials, shell authority, browser permissions, and file resources.
 
+## Recent capabilities
+
+- Configurable offline inactivity and retry timings, with a visible cooldown countdown/queue position and **Do now/Cancel** controls even without a goal.
+- Persistent per-chat model/effort choices, a startup/daily catalogue cache, and confirmed fallback selections reflected in the picker and statistics.
+- Ordinary project folders, repositories without commits, new-project creation and progress reporting during cloning/copying/worktree preparation.
+- Inline required goal-completion/blocker reports, single-message Steer/Queue selection, and ticket-wait recovery for optional agent coordination.
+- Automatic conversation replacement for old connector schemas or conversation-length limits, plus localized effort-only model-picker handling.
+
+[Release notes](https://github.com/devnoname120/codexify/releases/tag/v2.3.24) describe the Windows updater, process-isolation and diagnostic changes. [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting) records current limitations.
+
 ## Current baseline
 
-These guides describe **v2.3.9**, reviewed on **22 October 2026**. Existing explicit settings survive upgrades, so an older installation can legitimately differ from the defaults described here. ChatGPT's labels and account permissions can change independently of Codexify.
+These guides describe **v2.3.24**, reviewed on **29 October 2026**. Existing explicit settings survive upgrades, so an older installation can legitimately differ from the defaults described here. ChatGPT's labels and account permissions can change independently of Codexify.
 
 [Latest release](https://github.com/devnoname120/codexify/releases/latest) · [Source repository](https://github.com/devnoname120/codexify) · [Project website](https://codexify.dev/)
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [README.md](https://github.com/devnoname120/codexify/blob/v2.3.9/README.md) · [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/registry.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [README.md](https://github.com/devnoname120/codexify/blob/v2.3.24/README.md) · [src/registry.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/registry.rs).

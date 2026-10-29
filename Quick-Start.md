@@ -30,7 +30,7 @@ If you configured `conversationAuthToken`, follow the printed instruction to cal
 
 ## 3. Select a workspace
 
-Use the setup card to choose a project, an existing worktree, a Git URL, or **Chat without a project**. An ordinary greeting does not select scratch automatically. The worktree checkbox controls whether a new checkout is created.
+Use the setup card to choose a project, an existing worktree, a Git URL, or **Chat without a project**. An ordinary greeting does not select scratch automatically. The worktree checkbox controls whether a new checkout is created. In standalone New chat, **New project** creates a folder under the configured access root; ordinary folders and Git repositories without commits are used directly when a worktree is unavailable. Cloning/copying/preparation shows live progress.
 
 Start with a read-only request:
 
@@ -57,7 +57,7 @@ codexify chat
 
 Open the printed private URL. Do not share it: its fragment is an access credential. The interface lists persisted chats, messages, attachments, receipts, goals, settings, and statistics. The default listener is `127.0.0.1:3120`, separate from the MCP tunnel.
 
-Messages default to **Queue**. When the agent asks for an answer, Return sends your answer immediately. Shift+Return inserts a newline; Cmd+Return on macOS or Ctrl+Return elsewhere uses the other send mode for one message. See [Agent chat and goals](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
+Messages default to **Queue**. When the agent asks for an answer, Return sends your answer immediately. Shift+Return inserts a newline; Cmd+Return on macOS or Ctrl+Return elsewhere uses the other send mode for one message. Hold the send button to choose Steer or Queue for a single message. See [Agent chat and goals](https://github.com/devnoname120/codexify/wiki/Agent-Chat).
 
 ## 5. Optional offline continuation
 
@@ -85,4 +85,4 @@ The last command is relevant only if using the companion. [Troubleshooting](http
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/quickstart.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/quickstart.rs) · [src/owner_chat.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/owner_chat.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/quickstart.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/quickstart.rs) · [src/owner_chat.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/owner_chat.rs).

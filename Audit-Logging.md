@@ -61,16 +61,24 @@ The JSONL stream records run and call IDs, timestamps, hashed task/project ident
 
 Command preview controls are `includeCommandPreview`, `commandPreviewMaxBytes` (**512**, range 1–16,384), and `redactEnv`. `--audit-command-preview` explicitly enables previews; `--audit-redact-env` adds redactions.
 
+### Command-worker lifecycle and Windows exits
+
+`tool_worker` records identify `worker_kind`; a Git/checkpoint worker is not evidence that the shell command ran. `tool_stage` distinguishes `checkpoint_wait` from `exec_spawn`. An actual command launch records `worker_kind: "exec"` and its PID. The asynchronous `tool_worker_exit` includes exit code, success or wait error, call ID and run ID, even when a resident command finishes after its initial response.
+
+Windows foreground processes also append PID-tagged console-close, logoff, shutdown and panic markers to `codexify.log`. Normal Ctrl+C delivery and a server runtime returning are logged separately. The last-chance console observer preserves normal Windows termination behavior. Forced termination can bypass these records, so a missing marker or unfinished tool call does not establish the cause of an exit.
+
+Service, update and diagnostic helpers use console isolation as well as pipe-based commands and checkpoint Git helpers. This avoids sharing control events with the foreground server; it does not establish that every environment-specific exit has the same cause.
+
 ## File and operational safety
 
 The file is private on Unix; unsafe symlinks/non-files and non-private existing targets are rejected. Enabled logging must open safely at startup. Later write errors are reported without rewriting a tool's result.
 
 The audit is an operational record, **not a tamper-evident boundary**. Unrestricted same-user shell commands can find or change it. Keep logs out of project access roots and sanitize them before posting issues. Use a separately protected collector if independent evidence is required.
 
-Read formatted server logs with `codexify service logs` or `codexify service logs -f`. `RUST_LOG` overrides the normal tracing filter; it does not turn off the separate audit stream.
+Read formatted server logs with `codexify service logs` or `codexify service logs -f`. The service log rotates at 10 MiB and keeps five archives. The JSONL audit stream is append-only and has no equivalent automatic size rotation; it can grow substantially. Retain evidence needed for an open incident and manage inactive archives deliberately. `RUST_LOG` overrides the normal tracing filter; it does not turn off the separate audit stream.
 
 See [Configuration](https://github.com/devnoname120/codexify/wiki/Configuration), [Security model](https://github.com/devnoname120/codexify/wiki/Security-Model), and [Troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting).
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/config.rs) · [src/audit.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/audit.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/config.rs) · [src/audit.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/audit.rs) · [src/logging/windows.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/logging/windows.rs) · [src/service.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/service.rs).

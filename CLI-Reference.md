@@ -1,6 +1,6 @@
 # CLI reference
 
-These are the public commands in the **v2.3.9 release binary's `--help` output**. Run `codexify <command> --help` for the installed build's authoritative options. Help does not start the service.
+These are the public commands in the **v2.3.24 release binary's `--help` output**. Run `codexify <command> --help` for the installed build's authoritative options. Help does not start the service.
 
 ## Commands
 
@@ -75,7 +75,7 @@ codexify service status --json
 codexify service logs -f
 ```
 
-`start`/`stop`/`restart` preserve login enablement; `enable`/`disable` change it. Status reports the current user's native supervisor, independent of config validity. Its exit codes are **0 running**, **3 installed but stopped**, **4 not installed**, **1 query failed**. Supervisor running state is distinct from MCP/tunnel readiness.
+`start`/`stop`/`restart` preserve login enablement; `enable`/`disable` change it. Status reports the current user's native supervisor, independent of config validity. Its exit codes are **0 running**, **3 installed but stopped**, **4 not installed**, **1 query failed**. Supervisor running state is distinct from MCP/tunnel readiness. On Windows this is Task Scheduler state; a Ready/stopped task is not proof that every supervisor/server child exited. Check HTTP health and process identity when stopping or updating; see [Windows troubleshooting](https://github.com/devnoname120/codexify/wiki/Troubleshooting#windows-service-installation-updates-or-unexpected-exits).
 
 ## Browser commands
 
@@ -111,4 +111,4 @@ New defaults include debug metadata, payload logging, and audit command previews
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/config.rs) · [src/main.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/main.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/config.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/config.rs) · [src/main.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/main.rs).

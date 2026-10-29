@@ -14,6 +14,8 @@ Managed Git worktrees let conversations edit independent checkouts of the same r
 
 For an exact GitHub branch/PR/commit selection, `createWorktree: false` is accepted only if the source checkout is already at the requested commit. Codexify does not reset it to make the selection fit.
 
+Standalone **New chat** uses non-Git folders and repositories without commits directly when a worktree is unavailable. Creating a project folder does not implicitly initialize or commit a repository. The Projects sidebar groups linked worktrees under their base project while preserving each chat's actual path.
+
 ## Reuse, copy from a commit, or continue a task
 
 | Choice | Result |
@@ -63,4 +65,4 @@ See [Workspace selection](https://github.com/devnoname120/codexify/wiki/Multi-Pr
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/worktrees.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/worktrees.rs) · [src/project_bindings.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/project_bindings.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/worktrees.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/worktrees.rs) · [src/project_bindings.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/project_bindings.rs).

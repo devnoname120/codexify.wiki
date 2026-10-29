@@ -61,9 +61,11 @@ Server, connector schema, and conversation schema are separate states:
 - A refreshed connector can still leave an existing conversation with its older tool schema.
 - Initialization, opening settings, and widget polling do not prove a refresh; a fresh `tools/list` observation does.
 
-Settings queue schema refresh after a ten-second debounce. Changes requiring restart wait until **Restart Codexify** applies them. The companion uses its existing browser queue; the interface shows queued, active, or completed refresh state. Manual host settings remain available if automatic refresh cannot run.
+Settings queue schema refresh after a ten-second debounce. Changes requiring restart wait until **Restart Codexify** applies them. The companion owns its existing shared window from refresh preparation through completion and restoration; subscription checks, model discovery and sends wait rather than navigating it away or opening another tab. The interface shows queued, active, or completed refresh state. Manual host settings remain available if automatic refresh cannot run.
 
-For an older conversation, use **Prepare handoff** and its copied continuation prompt. New prompts use the one-time **`continue_task`** token to transfer the existing task, transcript, workspace, and owned process/diff state; the old ChatGPT conversation becomes read-only for that task. Complete any normal `setup` gate first. Do not replace this with an ordinary project selection. [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory) explains the full handoff and the narrower legacy `resumePath` option.
+Verified browser automation stores the connector schema with its conversation metadata and automatically creates/re-pairs a fresh ChatGPT conversation before a send, retry or renewal when the old conversation has another schema. Conversation-length limits also trigger replacement. The logical task, workspace, goal and pending messages are kept, and a normal prompt waits for verified current-schema pairing.
+
+For manual takeover, use **Prepare handoff** and its copied continuation prompt. New prompts use the one-time **`continue_task`** token to transfer the existing task, transcript, workspace, and owned process/diff state; the old ChatGPT conversation becomes read-only for that task. Complete any normal `setup` gate first. Do not replace this with an ordinary project selection. [Context and memory](https://github.com/devnoname120/codexify/wiki/Context-and-Memory) explains the full handoff and the narrower legacy `resumePath` option.
 
 ## External HTTPS connection
 
@@ -73,4 +75,4 @@ Do not combine `apiKey` with native tunnel configuration. Do not expose the exte
 
 ---
 
-Reviewed against **v2.3.9** on **22 October 2026**. Source: [src/openai_tunnel.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/openai_tunnel.rs) · [src/conversation_auth.rs](https://github.com/devnoname120/codexify/blob/v2.3.9/src/conversation_auth.rs).
+Reviewed against **v2.3.24** on **29 October 2026**. Source: [src/openai_tunnel.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/openai_tunnel.rs) · [src/conversation_auth.rs](https://github.com/devnoname120/codexify/blob/v2.3.24/src/conversation_auth.rs).
